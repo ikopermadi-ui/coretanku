@@ -1,0 +1,54 @@
+{
+  "versi": 1,
+  "judul": "Gaya dan Gerak: Kenapa Benda Bisa Bergerak?",
+  "adegan": [
+    {
+      "no": 1,
+      "narasi": "Halo teman-teman, selamat datang di video ini. Hari ini kita akan belajar tentang gaya dan gerak, yaitu dasar dari fisika.",
+      "gambar": [
+        {
+          "id": "1a",
+          "deskripsi": "Anak mendorong kotak besar di lantai",
+          "promptGemini": "Ilustrasi garis hitam di atas latar putih polos, gaya doodle sederhana: seorang anak mendorong kotak kardus besar di lantai, tanpa warna, tanpa bayangan.",
+          "jenis": "coretan"
+        },
+        {
+          "id": "1b",
+          "deskripsi": "Tanda panah arah gaya ke kanan",
+          "promptGemini": "Satu panah tebal menunjuk ke kanan, garis hitam di atas latar putih polos, gaya doodle.",
+          "jenis": "tempel"
+        }
+      ],
+      "stiker": "ceria",
+      "klipNarator": {
+        "promptFlow": "Karakter berkaos dinosaurus hijau menyapa penonton sambil melambai, latar polos, ekspresi ceria, 5 detik.",
+        "posisi": "awal"
+      }
+    },
+    {
+      "no": 2,
+      "narasi": "Kenapa kotak ini bisa bergerak? Karena ada gaya yang bekerja padanya. Tanpa gaya, benda yang diam akan tetap diam.",
+      "gambar": [
+        {
+          "id": "2a",
+          "deskripsi": "Papan kapur: rumus F = m x a",
+          "promptGemini": "Tulisan kapur putih di atas latar hitam: F = m x a, gaya tulis tangan, garis tebal.",
+          "jenis": "kapur"
+        },
+        {
+          "id": "2b",
+          "deskripsi": "Bola diam di atas meja",
+          "promptGemini": "Ilustrasi garis hitam di latar putih: sebuah bola diam di atas meja, gaya doodle sederhana.",
+          "jenis": "coretan"
+        }
+      ],
+      "stiker": "bingung"
+    }
+  ],
+  "metadata": {
+    "judulYouTube": "Gaya dan Gerak untuk Pemula | Kenapa Benda Bisa Bergerak?",
+    "deskripsi": "Di video ini kita belajar dasar gaya dan gerak dengan contoh sehari-hari.\n\nBab:\n00:00 Pembukaan\n00:20 Apa itu gaya",
+    "bab": ["00:00 Pembukaan", "00:20 Apa itu gaya"]
+  },
+  "catatan": "Jenis kapur memakai animasi papan kapur. Stiker memakai alias dari galeri."
+}

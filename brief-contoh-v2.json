@@ -1,0 +1,42 @@
+{
+  "versi": 2,
+  "judul": "Contoh versi 2",
+  "jenisVideo": "panjang",
+  "rasio": "16:9",
+  "adegan": [
+    {
+      "no": 1,
+      "judul": "Pembuka: kamu tertidur",
+      "narasi": [
+        {"lapis": "P", "teks": "Bayangkan malam ini kamu tidur seperti biasa."},
+        {"lapis": "D", "teks": "Tanggalnya 12 Agustus 1902, tempatnya Fort de Kock."}
+      ],
+      "gambar": [
+        {"kode": "S01", "alat": "gemini", "prompt": "Si Biru tidur di kasur dalam kamar gelap."},
+        {"kode": "G01", "alat": "chatgpt", "prompt": "Peta sederhana Sumatra Barat gaya kapur."}
+      ],
+      "label": [{"kode": "T01", "teks": "12 Agustus 1902"}],
+      "klipNarator": [{"kode": "R0", "posisi": "sebelum", "prompt": "Ratna bertanya ke kamera.", "durasiDetik": 6}],
+      "stiker": "",
+      "titikKeputusan": ""
+    },
+    {
+      "no": 2,
+      "judul": "Persimpangan pertama",
+      "narasi": [
+        {"lapis": "titik", "teks": "Kamu pilih apa?"}
+      ],
+      "gambar": [
+        {"kode": "S02", "alat": "gemini", "prompt": "Persimpangan dua papan arah."}
+      ],
+      "label": [],
+      "klipNarator": [],
+      "stiker": "",
+      "titikKeputusan": "1. HBS atau Padang"
+    }
+  ],
+  "midroll": {"setelahAdegan": 0},
+  "musik": {"promptSuno": "Instrumental sinematik hangat."},
+  "metadata": {"judulYouTube": "Contoh", "hook": "Bayangkan malam ini.", "deskripsi": "Ringkas.", "bab": ["Pembuka", "Persimpangan"], "thumbnail": {"teks": "KAMU = HATTA?", "promptGemini": "Thumbnail."}, "ideShort": ["Short 1", "Short 2"]},
+  "catatan": "Contoh uji."
+}
