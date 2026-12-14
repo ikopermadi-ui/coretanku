@@ -515,7 +515,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       <h1 class="logo"><img class="logo-img" id="logoImg" src="coretanku.png" alt="Coretan"><span class="logo-txt">Coretan</span><button class="ver-tag" id="verTag" type="button" title="Nomor versi dan catatan perubahan"></button></h1>
       <label class="title-wrap"><span class="vh">Judul proyek</span><input id="prjTitle" class="title-in" type="text" maxlength="80" autocomplete="off" placeholder="Judul proyek (jadi nama file)" title="Judul proyek. Dipakai sebagai nama file saat Simpan proyek, dan sebagai nama video bila kolom Nama file video dikosongkan."></label>
     </div>
-    <div class="top-r"><span class="chip" id="modeChip">memuat…</span><button class="btn small" id="prjOpen" type="button" title="Buka file proyek (.coretan) untuk melanjutkan pekerjaan">Buka proyek</button><button class="btn small" id="prjSave" type="button" title="Simpan semua adegan, gambar, narasi, dan pengaturan ke satu file .coretan">Simpan proyek</button><button class="btn small" id="prjFolder" type="button" hidden title="Pilih folder tempat proyek disimpan. Setelah dipilih, tombol Simpan proyek langsung menulis ke folder itu tanpa dialog unduhan. Belum dipilih: proyek disimpan lewat unduhan biasa.">📁 Pilih folder</button><button class="btn small" id="keyHelp" type="button" title="Daftar pintasan keyboard (tekan ? kapan saja)">⌨ Pintasan</button><input id="prjInput" type="file" accept=".coretan,application/octet-stream" hidden><button class="btn primary small" id="hdrExport" type="button">Ekspor video</button></div>
+    <div class="top-r"><span class="chip" id="modeChip">memuat…</span><button class="btn small" id="prjOpen" type="button" title="Buka file proyek (.coretan) untuk melanjutkan pekerjaan">Buka proyek</button><button class="btn small" id="prjSave" type="button" title="Simpan semua adegan, gambar, narasi, dan pengaturan ke satu file .coretan">Simpan proyek</button><button class="btn small" id="prjFolder" type="button" hidden title="Pilih folder tempat proyek disimpan. Setelah dipilih, tombol Simpan proyek langsung menulis ke folder itu tanpa dialog unduhan. Belum dipilih: proyek disimpan lewat unduhan biasa.">📁 Pilih folder</button><button class="btn small" id="keyHelp" type="button" title="Daftar pintasan keyboard (tekan ? kapan saja)">⌨ Pintasan</button><input id="prjInput" type="file" accept=".coretan,.zip,application/octet-stream,application/zip" hidden><button class="btn primary small" id="hdrExport" type="button">Ekspor video</button></div>
   </header>
 
   <div class="layout" id="layout">
@@ -4329,7 +4329,9 @@ function play(from, opts) {
   T0 = c.currentTime + 0.12 - from;
   scheduleAudio(from, opts.target || c.destination);
   onTick = opts.onTick || null; onEnd = opts.onEnd || null;
+  clearInterval(K._ivPlay); var lastRaf = performance.now();
   (function tick() {
+    lastRaf = performance.now();
     var t = c.currentTime - T0;
     if (t >= endT) {
       render(endT - 0.001); K.setT(endT);
@@ -4341,8 +4343,16 @@ function play(from, opts) {
     if (onTick) onTick(t);
     raf = requestAnimationFrame(tick);
   })();
+  /* tab tersembunyi / layar mati: requestAnimationFrame berhenti, jadi gambar ikut membeku. Timer ini menjaga frame tetap digambar. */
+  if (opts.target) K._ivPlay = setInterval(function () {
+    if (!state.playing || performance.now() - lastRaf < 200) return;
+    var t = c.currentTime - T0;
+    if (t >= endT) { cancelAnimationFrame(raf); render(endT - 0.001); K.setT(endT); if (onTick) onTick(endT); stop(true); return; }
+    t = Math.max(0, t); render(t); K.setT(t); if (onTick) onTick(t);
+  }, 100);
 }
 function stop(finished) {
+  clearInterval(K._ivPlay);
   cancelAnimationFrame(raf); stopAudio();
   if (K.pauseVideos) K.pauseVideos();
   var wasPlaying = state.playing;
@@ -6526,8 +6536,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v25', date: '6 Des 2026',
+  v: 'v26', date: '14 Des 2026',
   notes: [
+    ['v26', 'Perbaikan simpan: proyek di tampilan artifact kini tersimpan sebagai .zip (isinya sama, tetap bisa dibuka lewat Buka proyek), ukuran file diperiksa sebelum dan sesudah menulis, pesan gagal menyebut sebabnya. Rekam video tidak lagi membeku saat tab tersembunyi, dan ada peringatan bila perekaman real-time dipakai.'],
     ['v25', 'Impor brief membaca JSON versi 2 (narasi per lapis, gambar dengan kode dan alat, label kapur T, klip narator lebih dari satu, metadata hook, thumbnail, musik, mid-roll). Label kapur jadi slot dengan tombol Salin teks. Brief versi 1 tetap bisa dipakai.'],
     ['v24', 'Impor brief JSON: narasi jadi naskah subtitle, gambar dan klip narator jadi slot kosong dengan prompt yang bisa disalin, stiker dipasang lewat alias. Panel Metadata video di tab Ekspor. Alias pendek untuk stiker di galeri (bisa diedit, tombol Salin alias).'],
     ['v23', 'Subtitle otomatis dari naskah: tulis naskah per adegan, subtitle dipecah dan diatur waktunya mengikuti rekaman, tercetak di video saat ekspor (tanpa Clipchamp). Bisa diedit teks dan waktunya, ada gaya (ukuran, warna, kotak, posisi), dan ekspor .srt. Ada juga nomor versi ini.'],
@@ -8782,11 +8793,20 @@ K.projectDirty = function () { var d = describe(); return hasContent(d) && d.fp 
 function fmtDate() { var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + '-' + p(d.getHours()) + p(d.getMinutes()); }
 function deliver(blob, name) {
   return dlPromise.then(function (dl) {
-    if (dl) return dl.save({ filename: name, data: blob }).then(function () { return true; });
+    if (blob.size === 0) throw new Error('File kosong (0 KB), tidak disimpan.');
+    if (dl) return dl.save({ filename: name, data: blob }).then(function () { return name; }).catch(function (e) {
+      /* tampilan artifact hanya mengizinkan ekstensi tertentu; .coretan ditolak, jadi simpan sebagai .zip (isinya tetap sama) */
+      if (e && e.code === 'rejected_extension' && !/\.zip$/i.test(name)) {
+        var z = name + '.zip';
+        return dl.save({ filename: z, data: blob }).then(function () { return z; });
+      }
+      throw e;
+    });
     var a = document.createElement('a'), u = URL.createObjectURL(blob);
     a.href = u; a.download = name; a.style.display = 'none'; document.body.appendChild(a); a.click();
-    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); URL.revokeObjectURL(u); }, 4000);
-    return true;
+    setTimeout(function () { if (a.parentNode) a.parentNode.removeChild(a); }, 1000);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 120000);
+    return name;
   });
 }
 /* ---------- folder simpan (File System Access API; hanya Chrome/Edge di komputer, bukan di dalam iframe) ---------- */
@@ -8825,7 +8845,10 @@ if (FS_OK) { idbGet('dir').then(function (h) { if (h) { dirH = h; } folderUI(); 
 folderUI();
 async function writeToDir(dir, blob, name) {
   var fh = await dir.getFileHandle(name, { create: true }), w = await fh.createWritable();
-  await w.write(blob); await w.close();
+  try { await w.write(blob); await w.close(); }
+  catch (e) { try { await w.abort(); } catch (x) {} throw e; }
+  var sz = (await fh.getFile()).size;
+  if (sz !== blob.size) throw new Error('Ukuran file di folder (' + sz + ' B) tidak sama dengan data proyek (' + blob.size + ' B).');
 }
 folderBtn && folderBtn.addEventListener('click', async function () {
   if (busy || state.exporting) return;
@@ -8863,15 +8886,17 @@ async function save(ev) {
     var fresh = !!(ev && ev.shiftKey);
     var tb = K.fileBase(state.set.title, '');
     var name = tb ? tb + (fresh ? '-' + fmtDate() : '') + '.coretan' : ((!projName || fresh) ? 'proyek-coretan-' + fmtDate() + '.coretan' : projName);
-    if (dir) await writeToDir(dir, out, name); else await deliver(out, name);
-    projName = name;
+    var expect = 12 + hj.length; blobs.forEach(function (b) { expect += b.size; });
+    if (out.size !== expect || out.size < 100) throw new Error('Data proyek tidak lengkap (' + out.size + ' dari ' + expect + ' B).');
+    if (dir) await writeToDir(dir, out, name); else name = await deliver(out, name);
+    projName = name.replace(/\.zip$/i, '');
     savedFp = d.fp;
     K.setMsg(dir ? 'Proyek disimpan ke folder ' + dir.name + ' sebagai ' + name + ' (' + (out.size / 1048576).toFixed(1) + ' MB). Simpan lagi akan menimpa file ini; tahan Shift saat menekan Simpan untuk membuat salinan baru.'
       : 'Proyek disimpan sebagai ' + name + ' (' + (out.size / 1048576).toFixed(1) + ' MB). Lanjutkan kapan saja lewat tombol Buka proyek.', 'ok');
   } catch (err) {
     var c = err && err.code;
     if (err && (err.name === 'NotAllowedError' || err.name === 'NotFoundError' || err.name === 'SecurityError') && dir) { K.setMsg('Folder simpan tidak bisa ditulis (izin ditolak atau folder dipindah). Tekan tombol 📁 untuk memilih folder lagi.', 'err'); setBusy(false); return; }
-    K.setMsg(c === 'declined' ? 'Penyimpanan dibatalkan.' : c === 'too_large' ? 'File proyek terlalu besar untuk disimpan dari tampilan ini. Buka versi mandiri di GitHub Pages.' : 'Proyek gagal disimpan. Coba lagi.', 'err');
+    K.setMsg(c === 'declined' ? 'Penyimpanan dibatalkan.' : c === 'too_large' ? 'File proyek terlalu besar untuk disimpan dari tampilan ini. Buka versi mandiri di GitHub Pages.' : 'Proyek gagal disimpan (' + ((err && (c || err.name)) || 'error') + (err && err.message ? ': ' + String(err.message).slice(0, 120) : '') + '). Coba lagi; file 0 KB yang terlanjur muncul boleh dihapus.', 'err');
   }
   setBusy(false);
 }
@@ -8894,6 +8919,7 @@ function copyInto(dst, src, skip) { for (var k in src) if (!skip[k]) dst[k] = sr
 function loadImgUrl(url) { return K.loadImage(url); }
 
 async function readProject(file) {
+  if (!file.size || file.size < 12) throw new Error('File ini kosong (0 KB), gagal tersimpan waktu itu dan isinya tidak bisa dipulihkan. Coba buka cadangan proyek yang lebih lama.');
   var head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
   if (String.fromCharCode.apply(null, head.slice(0, 8)) !== MAGIC) throw new Error('Ini bukan file proyek Coretan (.coretan).');
   var hlen = new DataView(head.buffer).getUint32(8, true);
@@ -8961,7 +8987,7 @@ async function openProject(file) {
     /* semua bahan siap: ganti proyek yang sedang terbuka */
     K.clearAll();
     h.set = h.set || {};
-    if (h.set.title == null) { var stem = K.fileBase(String(file.name || '').replace(/\.coretan$/i, ''), ''); h.set.title = /^proyek-coretan-\d{8}-\d{4}$/.test(stem) ? '' : stem; }
+    if (h.set.title == null) { var stem = K.fileBase(String(file.name || '').replace(/\.coretan(\.zip)?$/i, ''), ''); h.set.title = /^proyek-coretan-\d{8}-\d{4}$/.test(stem) ? '' : stem; }
     if (h.set.vidName == null) h.set.vidName = '';
     applySettings(h.set);
     if (K.animNote) K.animNote();
@@ -9000,14 +9026,14 @@ openBtn.addEventListener('click', function () {
   }
   disarm();
   if (FS_OK && dirH && typeof window.showOpenFilePicker === 'function') {
-    window.showOpenFilePicker({ startIn: dirH, types: [{ description: 'Proyek Coretan', accept: { 'application/octet-stream': ['.coretan'] } }] })
-      .then(function (hs) { return hs[0].getFile(); }).then(function (f) { projName = f.name; openProject(f); })
+    window.showOpenFilePicker({ startIn: dirH, types: [{ description: 'Proyek Coretan', accept: { 'application/octet-stream': ['.coretan', '.zip'] } }] })
+      .then(function (hs) { return hs[0].getFile(); }).then(function (f) { projName = f.name.replace(/\.zip$/i, ''); openProject(f); })
       .catch(function (e) { if (!e || e.name !== 'AbortError') $('#prjInput').click(); });
     return;
   }
   $('#prjInput').click();
 });
-$('#prjInput').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) { projName = f.name; openProject(f); } });
+$('#prjInput').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) { projName = f.name.replace(/\.zip$/i, ''); openProject(f); } });
 window.addEventListener('beforeunload', function (e) { if (K.projectDirty()) { e.preventDefault(); e.returnValue = ''; } });
 K.saveProject = save; K.openProject = openProject; K.describeProject = describe;
 emptyFp = describe().fp; savedFp = emptyFp;
@@ -9259,8 +9285,10 @@ function exportRealtime(tot) {
 
     setExporting(true);
     $('#result').hidden = true;
-    K.setMsg('Merekam video…');
+    K.setMsg('Merekam video real-time (hasil WebM). Jangan pindah tab atau aplikasi, dan biarkan layar menyala sampai selesai.');
     requestWake();
+    var vis = function () { if (document.hidden && state.exporting) K.setMsg('Tab tersembunyi: gambar bisa tersendat. Kembali ke tab ini sampai perekaman selesai.', 'err'); };
+    document.addEventListener('visibilitychange', vis); rec.addEventListener('stop', function () { document.removeEventListener('visibilitychange', vis); });
     K.setT(0); K.render(0);
     rec.start(1000);
     K.play(0, {
@@ -9308,7 +9336,7 @@ function exportNow() {
     if (r.ok) { showResult(r.blob, 'mp4', tot); return; }
     if (r.cancelled) { setExporting(false); K.setT(0); K.render(0); K.updateTotals(); K.setMsg('Ekspor dibatalkan.'); return; }
     if (supported) {
-      K.setMsg('Cara cepat tidak bisa dipakai di browser ini (' + (r.error || 'tidak didukung') + '). Beralih ke perekaman biasa…');
+      K.setMsg('Cara cepat (MP4) gagal: ' + (r.error || 'tidak didukung') + '. Beralih ke perekaman real-time (hasil WebM). Biarkan tab ini tetap TERLIHAT di layar sampai selesai.', 'err');
       exportRealtime(tot);
     } else {
       setExporting(false);
