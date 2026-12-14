@@ -894,6 +894,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
             <select id="setDenoise"><option value="off">Mati</option><option value="low">Ringan</option><option value="mid" selected>Sedang (disarankan)</option><option value="high">Kuat</option></select>
           </label>
           <p class="hint">Menghilangkan desis, dengung kipas, dan bising ruangan dari rekamanmu, lalu menyamakan keras suara antar adegan. Pakai “Dengar asli” di kartu narasi untuk membandingkan. Kalau suara terdengar seperti dalam gua, turunkan ke Ringan.</p>
+          <label class="f">Perbaiki suara pecah
+            <select id="setDeclip"><option value="off">Mati</option><option value="low" selected>Ringan (disarankan)</option><option value="high">Kuat</option></select>
+          </label>
+          <p class="hint">Suara pecah terjadi saat rekaman terlalu keras sehingga puncak gelombangnya terpotong. Pilihan ini menggambar ulang bagian yang terpotong itu supaya lebih halus. Hasilnya membantu untuk pecah ringan; rekaman yang sangat rusak tetap tidak bisa pulih sepenuhnya.</p>
+          <label class="f">Nada suara
+            <select id="setEq"><option value="off" selected>Asli</option><option value="jernih">Jernih (lebih jelas)</option><option value="hangat">Hangat (kurangi tajam / cempreng)</option></select>
+          </label>
+          <p class="hint">Jernih: membuang dengung rendah dan menonjolkan kata. Hangat: melembutkan suara tajam atau cempreng khas mic murah. Pilih satu, lalu bandingkan lewat “Dengar asli” dan “Dengar (bersih)”.</p>
         </div>
       <div class="panel">
         <h2>Musik latar</h2>
@@ -2984,7 +2992,7 @@ var cv = $('#stage'), cx = cv.getContext('2d');
 var state = {
   scenes: [], bgm: null, playing: false, exporting: false, fresh: true,
   set: { res: '720', fps: 30, bg: '#ffffff', fit: 'contain', hand: true, speed: 4, tool: 'pulpen', skin: 'sawo', sketchDetail: 50,
-         narrVol: 100, clipVol: 100, bgmVol: 25, duck: false, denoise: 'mid', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
+         narrVol: 100, clipVol: 100, bgmVol: 25, duck: false, denoise: 'mid', declip: 'low', eq: 'off', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
          trType: 'pan', trDir: 'right', trSym: 'arrow', trColor: '#1D4ED8', trSize: 100, trDur: 1.6, inType: 'fade', inDir: 'right', inDur: 0.7, qual: 'std', title: '', vidName: '', imgAnim: '', chalkTx: null, chalkTy: null, chalkSize: 50,
          subOn: true, subSize: 5.5, subColor: '#ffffff', subBox: true, subBoxColor: '#000000', subBoxOp: 70, subPos: 'bottom', subWords: 7, subFont: 'sans', subAvoid: true }
 };
@@ -3311,11 +3319,86 @@ function limitPeaks(d, ceil) {
   }
 }
 
+/* ---------- perbaikan suara pecah (de-clipper) dan penyetel nada (EQ) ---------- */
+/* Suara pecah = puncak gelombang terpotong rata. Bagian rata itu dibuang lalu digambar ulang dengan kurva mulus (Hermite) dari sampel di kiri-kanannya. */
+var DECLIP = { low: { thr: 0.98, minRun: 2, flat: 0.004 }, high: { thr: 0.93, minRun: 3, flat: 0.03 } };   /* flat = selisih maksimal antar sampel di bagian yang dianggap terpotong (rata) */
+K.declipChannel = function (x, mode) {
+  var cfg = DECLIP[mode]; if (!cfg) return { data: x, fixed: 0 };
+  var n = x.length, i, peak = 0;
+  for (i = 0; i < n; i++) { var av = Math.abs(x[i]); if (av > peak) peak = av; }
+  if (peak < 0.2) return { data: x, fixed: 0 };
+  var T = peak * cfg.thr, y = new Float32Array(x), fixed = 0;
+  i = 0;
+  while (i < n) {
+    var sg = x[i] >= T ? 1 : (x[i] <= -T ? -1 : 0);
+    if (!sg) { i++; continue; }
+    var ra = i, hi = 0; while (i < n && sg * x[i] >= T) { if (sg * x[i] > hi) hi = sg * x[i]; i++; }
+    var rb = i - 1, floor = hi - cfg.flat * peak, q = ra;
+    /* di dalam deretan tinggi itu, ambil bagian yang benar-benar rata di puncak */
+    while (q <= rb) {
+      if (sg * x[q] < floor) { q++; continue; }
+      var a = q; while (q <= rb && sg * x[q] >= floor) q++;
+      var b = q - 1, len = b - a + 1;
+      if (len < cfg.minRun || len > 400 || a < 3 || b > n - 4) continue;
+      var y0 = x[a - 1], y1 = x[b + 1];
+      var m0 = (x[a - 1] - x[a - 3]) / 2, m1 = (x[b + 3] - x[b + 1]) / 2;
+      var span = len + 1;
+      for (var k = 1; k <= len; k++) {
+        var t = k / span, t2 = t * t, t3 = t2 * t;
+        var v = (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * span * m0 + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * span * m1;
+        y[a - 1 + k] = sg > 0 ? Math.max(v, x[a - 1 + k]) : Math.min(v, x[a - 1 + k]);
+      }
+      fixed += len;
+    }
+    continue;
+  }
+  return { data: y, fixed: fixed };
+};
+/* biquad RBJ */
+function biquad(type, f0, sr, Q, gdb) {
+  var A = Math.pow(10, (gdb || 0) / 40), w = 2 * Math.PI * f0 / sr, cs = Math.cos(w), sn = Math.sin(w), al = sn / (2 * Q), b0, b1, b2, a0, a1, a2, sq = 2 * Math.sqrt(A) * al;
+  if (type === 'hp') { b0 = (1 + cs) / 2; b1 = -(1 + cs); b2 = (1 + cs) / 2; a0 = 1 + al; a1 = -2 * cs; a2 = 1 - al; }
+  else if (type === 'peak') { b0 = 1 + al * A; b1 = -2 * cs; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * cs; a2 = 1 - al / A; }
+  else if (type === 'ls') { b0 = A * ((A + 1) - (A - 1) * cs + sq); b1 = 2 * A * ((A - 1) - (A + 1) * cs); b2 = A * ((A + 1) - (A - 1) * cs - sq); a0 = (A + 1) + (A - 1) * cs + sq; a1 = -2 * ((A - 1) + (A + 1) * cs); a2 = (A + 1) + (A - 1) * cs - sq; }
+  else { b0 = A * ((A + 1) + (A - 1) * cs + sq); b1 = -2 * A * ((A - 1) + (A + 1) * cs); b2 = A * ((A + 1) + (A - 1) * cs - sq); a0 = (A + 1) - (A - 1) * cs + sq; a1 = 2 * ((A - 1) - (A + 1) * cs); a2 = (A + 1) - (A - 1) * cs - sq; }
+  return { b0: b0 / a0, b1: b1 / a0, b2: b2 / a0, a1: a1 / a0, a2: a2 / a0 };
+}
+var EQ_PRESETS = {
+  jernih: [['hp', 90, 0.7, 0], ['peak', 250, 1.0, -2.5], ['peak', 3200, 0.9, 3], ['hs', 9000, 0.7, -1.5]],
+  hangat: [['hp', 80, 0.7, 0], ['ls', 180, 0.7, 2.5], ['peak', 3000, 0.8, -1], ['hs', 5500, 0.7, -4]]
+};
+K.eqChannel = function (x, sr, mode) {
+  var pre = EQ_PRESETS[mode]; if (!pre) return x;
+  var y = new Float32Array(x);
+  pre.forEach(function (p) {
+    var c = biquad(p[0], p[1], sr, p[2], p[3]), x1 = 0, x2 = 0, y1 = 0, y2 = 0, n = y.length;
+    for (var i = 0; i < n; i++) {
+      var xi = y[i], yo = c.b0 * xi + c.b1 * x1 + c.b2 * x2 - c.a1 * y1 - c.a2 * y2;
+      x2 = x1; x1 = xi; y2 = y1; y1 = yo; y[i] = yo;
+    }
+  });
+  return y;
+};
+K.vkey = function () { var st = state.set; return (st.denoise || 'off') + '|' + (st.declip || 'off') + '|' + (st.eq || 'off'); };
+K.vOn = function () { return K.vkey() !== 'off|off|off'; };
+
 /* AudioBuffer -> AudioBuffer bersih dan rata levelnya */
-async function denoiseBuffer(buf, level, onProg) {
-  var nch = buf.numberOfChannels, chans = [], c, i;
+async function denoiseBuffer(buf, level, onProg, vo) {
+  vo = vo || {};
+  var nch = buf.numberOfChannels, chans = [], c, i, dn = level && level !== 'off';
+  K.lastDeclipFixed = 0;
   for (c = 0; c < nch; c++) {
-    chans.push(await denoiseChannel(buf.getChannelData(c), buf.sampleRate, level, function (fr) { if (onProg) onProg((c + fr) / nch); }));
+    var src0 = buf.getChannelData(c);
+    if (vo.declip && vo.declip !== 'off') { var dc = K.declipChannel(src0, vo.declip); src0 = dc.data; K.lastDeclipFixed += dc.fixed; }
+    var ch = dn ? await denoiseChannel(src0, buf.sampleRate, level, function (fr) { if (onProg) onProg((c + fr) / nch); }) : new Float32Array(src0);
+    if (vo.eq && vo.eq !== 'off') ch = K.eqChannel(ch, buf.sampleRate, vo.eq);
+    chans.push(ch);
+  }
+  if (!dn) {
+    /* tanpa pengurangan noise: levelnya tidak diratakan, hanya dijaga supaya tidak melewati batas */
+    var out0 = K.ac().createBuffer(nch, buf.length, buf.sampleRate);
+    for (c = 0; c < nch; c++) { limitPeaks(chans[c], CEIL); out0.copyToChannel(chans[c], c); }
+    return out0;
   }
   /* ratakan level bagian yang berbicara (RMS), bukan puncak tertinggi */
   var BL = Math.max(64, Math.round(buf.sampleRate * 0.02)), rm = [], n = chans[0].length;
@@ -3342,8 +3425,8 @@ K.denoiseBuffer = denoiseBuffer;
 
 /* ---------- pemakaian di adegan ---------- */
 K.narrBuf = function (s) {
-  var lvl = state.set.denoise;
-  if (lvl !== 'off' && s.clean && s.cleanLvl === lvl && s.cleanSrc === s.audio) return s.clean;
+  var lvl = K.vkey();
+  if (K.vOn() && s.clean && s.cleanLvl === lvl && s.cleanSrc === s.audio) return s.clean;
   return s.audio;
 };
 /* potongan audio satu adegan untuk pemutaran & ekspor: [{ buf, off, len, at }] (at = detik dari awal adegan) */
@@ -3452,19 +3535,19 @@ K.applyVolumes = function () {
 
 var queue = Promise.resolve(), activeJobs = 0;
 function cleanScene(s, onProg) {
-  var lvl = state.set.denoise;
-  if (lvl === 'off' || !s.audio) return Promise.resolve();
+  var lvl = K.vkey(), vo = { declip: state.set.declip, eq: state.set.eq }, dnl = state.set.denoise;
+  if (!K.vOn() || !s.audio) return Promise.resolve();
   if (s.clean && s.cleanLvl === lvl && s.cleanSrc === s.audio) return Promise.resolve();
   var src = s.audio;
-  return denoiseBuffer(src, lvl, onProg).then(function (out) {
-    if (s.audio === src && state.set.denoise === lvl) { s.clean = out; s.cleanLvl = lvl; s.cleanSrc = src; }
+  return denoiseBuffer(src, dnl, onProg, vo).then(function (out) {
+    if (s.audio === src && K.vkey() === lvl) { s.clean = out; s.cleanLvl = lvl; s.cleanSrc = src; }
   });
 }
 /* proses semua adegan yang punya narasi; panggil ulang kapan pun aman (hasil disimpan) */
 K.cleanAll = function (quiet) {
   var job = queue.then(function () {
-    var lvl = state.set.denoise;
-    var todo = state.scenes.filter(function (s) { return s.audio && lvl !== 'off' && !(s.clean && s.cleanLvl === lvl && s.cleanSrc === s.audio); });
+    var lvl = K.vkey();
+    var todo = state.scenes.filter(function (s) { return s.audio && K.vOn() && !(s.clean && s.cleanLvl === lvl && s.cleanSrc === s.audio); });
     if (!todo.length) return;
     activeJobs++;
     var i = 0;
@@ -4492,12 +4575,14 @@ $('#inType').addEventListener('change', function (e) { state.set.inType = e.targ
 $('#inDir').addEventListener('change', function (e) { state.set.inDir = e.target.value; K.render(K.getT()); });
 $('#inDur').addEventListener('input', function (e) { state.set.inDur = parseFloat(e.target.value); $('#inDurLbl').textContent = state.set.inDur.toFixed(1) + ' dtk'; K.render(K.getT()); });
 inSync();
-$('#setDenoise').addEventListener('change', function (e) {
-  state.set.denoise = e.target.value;
-  var s = K.selScene(); if (K.onCleanDone) K.onCleanDone();
-  if (state.set.denoise === 'off') K.setMsg('Pengurangan noise dimatikan. Narasi dipakai apa adanya.', 'ok');
+function voiceChanged() {
+  if (K.onCleanDone) K.onCleanDone();
+  if (!K.vOn()) K.setMsg('Semua perbaikan suara dimatikan. Narasi dipakai apa adanya.', 'ok');
   else K.cleanAll(false);
-});
+}
+$('#setDenoise').addEventListener('change', function (e) { state.set.denoise = e.target.value; voiceChanged(); });
+$('#setDeclip').addEventListener('change', function (e) { state.set.declip = e.target.value; voiceChanged(); });
+$('#setEq').addEventListener('change', function (e) { state.set.eq = e.target.value; voiceChanged(); });
 
 /* ---------- transport ---------- */
 var playBtn = $('#playBtn'), scrub = $('#scrub');
@@ -4802,9 +4887,9 @@ function updateNarrUI(s) {
   $('#narrIdle').hidden = rec; $('#narrRec').hidden = !rec;
   $('#narrName').textContent = s.audio ? s.audioName + ' · ' + r1(s.audio.duration).toFixed(1) + ' dtk' : 'Belum ada narasi';
   $('#narrListen').hidden = !s.audio; $('#narrDel').hidden = !s.audio;
-  $('#narrListenRaw').hidden = !s.audio || state.set.denoise === 'off';
-  var pend = !!s.audio && state.set.denoise !== 'off' && !(s.clean && s.cleanLvl === state.set.denoise && s.cleanSrc === s.audio);
-  $('#narrListen').textContent = listen && listenMode === 'clean' ? '■ Berhenti' : (state.set.denoise === 'off' ? '▶ Dengar' : pend ? '⏳ Membersihkan…' : '▶ Dengar (bersih)');
+  $('#narrListenRaw').hidden = !s.audio || !K.vOn();
+  var pend = !!s.audio && K.vOn() && !(s.clean && s.cleanLvl === K.vkey() && s.cleanSrc === s.audio);
+  $('#narrListen').textContent = listen && listenMode === 'clean' ? '■ Berhenti' : (!K.vOn() ? '▶ Dengar' : pend ? '⏳ Membersihkan…' : '▶ Dengar (bersih)');
   $('#narrListenRaw').textContent = listen && listenMode === 'raw' ? '■ Berhenti' : '▶ Dengar asli';
   $('#recBtn').textContent = s.audio ? '● Rekam ulang' : '● Rekam suara';
 }
@@ -4828,7 +4913,7 @@ function setNarration(s, buf, name, blob) {
   K.setMsg('Narasi terpasang. Durasi adegan ' + r1(s.dur).toFixed(1) + ' dtk mengikuti suara. Sekarang atur kapan tiap gambar muncul di timeline.', 'ok');
   narrHint('');
   K.updateTotals(); K.renderScenes(); K.renderEditor(); K.render(K.getT());
-  if (state.set.denoise !== 'off') K.cleanAll(false);
+  if (K.vOn()) K.cleanAll(false);
 }
 K.setNarration = setNarration;
 function loadNarrFile(f) {
@@ -4857,7 +4942,7 @@ function doListen(mode) {
   src.buffer = buf; g.gain.value = K.sceneGain(s); src.connect(g); var lim = K.makeLimiter(c); g.connect(lim); lim.connect(c.destination);
   src.onended = function () { if (listen === src) { listen = null; listenMode = ''; updateNarrUI(s); } };
   src.start(); listen = src; listenMode = mode; updateNarrUI(s);
-  if (mode === 'clean' && state.set.denoise !== 'off' && buf === s.audio) K.setMsg('Suara bersih belum selesai diproses, yang terdengar masih suara asli. Tunggu sebentar lalu dengarkan lagi.');
+  if (mode === 'clean' && K.vOn() && buf === s.audio) K.setMsg('Suara bersih belum selesai diproses, yang terdengar masih suara asli. Tunggu sebentar lalu dengarkan lagi.');
 }
 $('#narrListen').addEventListener('click', function () { doListen('clean'); });
 $('#narrListenRaw').addEventListener('click', function () { doListen('raw'); });
@@ -6536,8 +6621,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v26', date: '14 Des 2026',
+  v: 'v27', date: '14 Des 2026',
   notes: [
+    ['v27', 'Perbaikan suara narasi: pemulus suara pecah (de-clipper Ringan/Kuat) dan pilihan nada suara (Jernih atau Hangat) di panel Bersihkan suara narasi. Bisa dipakai walau pengurangan noise dimatikan.'],
     ['v26', 'Perbaikan simpan: proyek di tampilan artifact kini tersimpan sebagai .zip (isinya sama, tetap bisa dibuka lewat Buka proyek), ukuran file diperiksa sebelum dan sesudah menulis, pesan gagal menyebut sebabnya. Rekam video tidak lagi membeku saat tab tersembunyi, dan ada peringatan bila perekaman real-time dipakai.'],
     ['v25', 'Impor brief membaca JSON versi 2 (narasi per lapis, gambar dengan kode dan alat, label kapur T, klip narator lebih dari satu, metadata hook, thumbnail, musik, mid-roll). Label kapur jadi slot dengan tombol Salin teks. Brief versi 1 tetap bisa dipakai.'],
     ['v24', 'Impor brief JSON: narasi jadi naskah subtitle, gambar dan klip narator jadi slot kosong dengan prompt yang bisa disalin, stiker dipasang lewat alias. Panel Metadata video di tab Ekspor. Alias pendek untuk stiker di galeri (bisa diedit, tombol Salin alias).'],
@@ -8905,7 +8991,7 @@ async function save(ev) {
 var CTRL = [['setRes', 'res', 'change'], ['setFps', 'fps', 'change'], ['setBg', 'bg', 'input'], ['setHand', 'hand', 'change', 1], ['setSpeed', 'speed', 'input'], ['setDetail', 'sketchDetail', 'input'],
   ['setFlow', 'flow', 'change'], ['setTextFont', 'textFont', 'change'], ['setTextColor', 'textColor', 'input'], ['setTool', 'tool', 'change'], ['setSkin', 'skin', 'change'],
   ['trType', 'trType', 'change'], ['trDir', 'trDir', 'change'], ['trSym', 'trSym', 'change'], ['trColor', 'trColor', 'input'], ['trSize', 'trSize', 'input'], ['trDur', 'trDur', 'input'], ['setQual', 'qual', 'change'], ['prjTitle', 'title', 'input'], ['vidName', 'vidName', 'input'], ['inType', 'inType', 'change'], ['inDir', 'inDir', 'change'], ['inDur', 'inDur', 'input'],
-  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setDenoise', 'denoise', 'change'], ['setBgm', 'bgmVol', 'input'], ['setDuck', 'duck', 'change', 1],
+  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setDenoise', 'denoise', 'change'], ['setDeclip', 'declip', 'change'], ['setEq', 'eq', 'change'], ['setBgm', 'bgmVol', 'input'], ['setDuck', 'duck', 'change', 1],
   ['setSubOn', 'subOn', 'change', 1], ['setSubSize', 'subSize', 'input'], ['setSubColor', 'subColor', 'input'], ['setSubBox', 'subBox', 'change', 1], ['setSubBoxColor', 'subBoxColor', 'input'], ['setSubBoxOp', 'subBoxOp', 'input'], ['setSubPos', 'subPos', 'change'], ['setSubWords', 'subWords', 'change'], ['setSubFont', 'subFont', 'change'], ['setSubAvoid', 'subAvoid', 'change', 1]];
 function applySettings(set) {
   var k; for (k in set) state.set[k] = set[k];
@@ -9003,7 +9089,7 @@ async function openProject(file) {
     K.renderStickers(); K.updateTotals();
     if (scenes.length) K.selectScene(scenes[0].id); else { K.renderScenes(); K.renderEditor(); K.render(0); }
     if (K.showDock) K.showDock('scene');
-    if (state.set.denoise !== 'off') K.cleanAll(true);
+    if (K.vOn()) K.cleanAll(true);
     savedFp = describe().fp;
     K.setMsg('Proyek dibuka: ' + scenes.length + ' adegan' + (stickers.length ? ', ' + stickers.length + ' stiker' : '') + '.' + (missing ? ' ' + missing + ' bagian tidak bisa dibuka dan dilewati.' : ' Silakan lanjutkan.'), missing ? 'err' : 'ok');
   } catch (err) {
