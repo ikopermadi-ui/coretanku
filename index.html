@@ -6621,8 +6621,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v28', date: '14 Des 2026',
+  v: 'v29', date: '16 Des 2026',
   notes: [
+    ['v29', 'Impor brief: stiker boleh ditaruh di dalam gambar (biasanya gambar G) sebagai daftar alias, misalnya "stiker": ["aha", "ragu"]. Di slot gambar ada tombol Pasang stiker: pilih gambarnya dulu, lalu stiker dipasang bergantian selama gambar itu tampil dengan efek silang. Stiker tingkat adegan (satu alias) tetap berlaku.'],
     ['v28', 'Nada suara Jernih dibuat lebih halus (tidak lagi menaikkan area tajam 3 kHz, malah menambah sedikit nada tinggi). Nada suara Hangat kini juga meredam area 3 kHz supaya suara mic murah tidak cempreng.'],
     ['v27', 'Perbaikan suara narasi: pemulus suara pecah (de-clipper Ringan/Kuat) dan pilihan nada suara (Jernih atau Hangat) di panel Bersihkan suara narasi. Bisa dipakai walau pengurangan noise dimatikan.'],
     ['v26', 'Perbaikan simpan: proyek di tampilan artifact kini tersimpan sebagai .zip (isinya sama, tetap bisa dibuka lewat Buka proyek), ukuran file diperiksa sebelum dan sesudah menulis, pesan gagal menyebut sebabnya. Rekam video tidak lagi membeku saat tab tersembunyi, dan ada peringatan bila perekaman real-time dipakai.'],
@@ -7082,13 +7083,15 @@ K.renderSub();
 'use strict';
 /* Impor brief (JSON) dari chat penulis brief.
    Format versi 1:
-   { versi:1, judul, adegan:[{ no, narasi, gambar:[{ id, deskripsi, promptGemini, jenis:'coretan'|'tempel'|'kapur' }], stiker:'alias',
+   { versi:1, judul, adegan:[{ no, narasi, gambar:[{ id, deskripsi, promptGemini, jenis:'coretan'|'tempel'|'kapur', stiker:['alias', ...] }], stiker:'alias',
        klipNarator:{ promptFlow, posisi:'awal'|'akhir' } }], metadata:{ judulYouTube, deskripsi, bab:[] }, catatan }
    Hasil di Coretan:
    - narasi      -> s.narr (subtitle ikut otomatis)
    - gambar      -> s.slots: slot gambar KOSONG { id, desc, prompt, jenis } (diisi gambar di Bagian 2C)
    - klipNarator -> s.clipSlot: slot klip video kosong { prompt, pos }
    - stiker      -> stiker dari galeri (lewat alias), dipasang sepanjang adegannya dan ikut bergeser bila durasi adegan berubah
+   - gambar.stiker -> daftar alias (atau satu teks) di dalam gambar, biasanya gambar G: disimpan di slot gambar, lalu dipasang
+                      bergantian selama gambar yang dipilih tampil lewat tombol Pasang stiker (waktu gambar baru ada setelah gambarnya diisi)
    - metadata    -> K.meta, tampil di panel "Metadata video" (tab Ekspor), ikut tersimpan di proyek */
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, clamp = K.clamp;
 var JENIS = { coretan: 1, tempel: 1, kapur: 1 };
@@ -7196,7 +7199,17 @@ K.briefParse = function (text) {
         var pr = g.promptGemini !== undefined ? g.promptGemini : g.prompt;
         if (pr !== undefined && pr !== null && typeof pr !== 'string') E.push(GL + ': prompt harus berupa teks.');
         else if (!str(pr)) W.push(GL + ': prompt kosong, tombol Salin prompt tidak akan berisi apa-apa.');
-        sc.gambar.push({ id: gid, desc: str(g.deskripsi) || (alat === 'chatgpt' ? 'Diagram (ChatGPT)' : alat === 'gemini' ? 'Gambar (Gemini)' : ''), prompt: typeof pr === 'string' ? pr.trim() : '', jenis: JENIS[jenis] ? jenis : 'coretan' });
+        var stk = [];
+        if (g.stiker !== undefined && g.stiker !== null && g.stiker !== '') {
+          var sl = Array.isArray(g.stiker) ? g.stiker : [g.stiker];
+          sl.forEach(function (a, si) {
+            if (typeof a !== 'string') E.push(GL + ', stiker ke-' + (si + 1) + ': harus berupa teks (nama alias).');
+            else if (a.trim()) stk.push(a.trim());
+          });
+          if (stk.length > 8) W.push(GL + ': ' + stk.length + ' stiker pada satu gambar, lebih dari 8.');
+          if (stk.length && jenis !== 'kapur') W.push(GL + ': stiker biasanya hanya dipakai di gambar G (kapur), gambar ini berjenis ' + jenis + '.');
+        }
+        sc.gambar.push({ id: gid, desc: str(g.deskripsi) || (alat === 'chatgpt' ? 'Diagram (ChatGPT)' : alat === 'gemini' ? 'Gambar (Gemini)' : ''), prompt: typeof pr === 'string' ? pr.trim() : '', jenis: JENIS[jenis] ? jenis : 'coretan', stikers: stk });
       });
     }
     if (sc.gambar.length > 8) W.push(L + ': ' + sc.gambar.length + ' gambar (S dan G), lebih dari batas 8 per adegan.');
@@ -7208,7 +7221,7 @@ K.briefParse = function (text) {
       });
     }
     if (ad.stiker !== undefined && ad.stiker !== null && ad.stiker !== '') {
-      if (typeof ad.stiker !== 'string') E.push(L + ': field stiker harus berupa teks (nama alias).');
+      if (typeof ad.stiker !== 'string') E.push(L + ': field stiker di tingkat adegan harus satu nama alias (teks). Untuk beberapa stiker, taruh daftarnya di dalam gambar G, misalnya "stiker": ["aha", "ragu"].');
       else sc.stiker = ad.stiker.trim();
     }
     if (Array.isArray(ad.klipNarator)) {
@@ -7251,7 +7264,7 @@ K.briefParse = function (text) {
   B.meta.catatan = X.join('\n');
   if (E.length) return R;
   R.brief = B;
-  B.scenes.forEach(function (s) { R.sum.adegan++; R.sum.gambar += s.gambar.length; if (s.klip) R.sum.klip++; if (s.stiker) R.sum.stiker++; R.sum.label += s.labels.length; });
+  B.scenes.forEach(function (s) { R.sum.adegan++; R.sum.gambar += s.gambar.length; if (s.klip) R.sum.klip++; if (s.stiker) R.sum.stiker++; s.gambar.forEach(function (g) { R.sum.stiker += g.stikers.length; }); R.sum.label += s.labels.length; });
   return R;
 };
 
@@ -7285,6 +7298,37 @@ function placeSticker(s) {
       }).catch(function () { return L + ': stiker "' + alias + '" gagal dibuka dari galeri.'; });
   });
 }
+/* stiker per gambar G: dipasang bergantian selama gambar yang dipilih tampil, berganti dengan efek silang */
+function slotTag(s, g) { return s.key + ':' + g.id; }
+function slotStickerCount(s, g) { var t = slotTag(s, g); return (state.stickers || []).filter(function (x) { return x.slotKey === t; }).length; }
+function placeSlotStickers(s, g, it) {
+  var L = K.sceneName(s, true) + ', gambar ' + g.id, names = g.stikers || [];
+  if (!names.length) return Promise.resolve(L + ': tidak ada stiker di brief.');
+  var e = K.sceneEntry(s); if (!e) return Promise.resolve(L + ': adegan tidak ditemukan di timeline.');
+  var a = e.start + Math.min(it.start || 0, e.dur), b = e.start + K.itemEnd(s, it);
+  if (b - a < 0.4) return Promise.resolve(L + ': gambar yang dipilih tampil kurang dari 0,4 detik, terlalu pendek untuk stiker. Atur durasi gambarnya dulu.');
+  return K.galReady().then(function (list) {
+    if (!list || !list.length) return L + ': stiker belum bisa dipasang karena galeri stiker belum termuat (galeri hanya jalan di GitHub Pages).';
+    var miss = [], found = [];
+    names.forEach(function (al) { var f = K.findByAlias(al, list); if (f) found.push(f); else miss.push(al); });
+    if (!found.length) return L + ': alias ' + miss.join(', ') + ' tidak ditemukan di galeri. Cek daftar alias lewat tombol Salin alias.';
+    return Promise.all(found.map(function (f) {
+      return fetch(f.local || f.url, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+        .then(function (blob) { return K.newImageItem(URL.createObjectURL(blob), f.name, 'sticker'); });
+    })).then(function (items) {
+      var n = items.length, i, o = n > 1 ? Math.min(0.4, (b - a) / (n * 3)) : 0, share = ((b - a) + (n - 1) * o) / n, tag = slotTag(s, g);
+      for (i = 0; i < n; i++) if (!items[i]) throw new Error('gambar');
+      state.stickers = (state.stickers || []).filter(function (x) { return x.slotKey !== tag; });
+      var keepItem = ui.itemId;
+      for (i = 0; i < n; i++) {
+        var t0 = a + i * (share - o), st = K.addStickerItem(items[i], found[i].name, { start: t0, len: share });
+        st.start = r2(t0); st.end = r2(i === n - 1 ? b : t0 + share); st.fxDur = o > 0 ? r2(o) : 0.4; st.slotKey = tag;
+      }
+      ui.stickerId = null; ui.itemId = keepItem;
+      return miss.length ? L + ': stiker terpasang, tetapi alias ' + miss.join(', ') + ' tidak ditemukan di galeri dan dilewati.' : null;
+    });
+  }).catch(function () { return L + ': stiker gagal dibuka dari galeri.'; });
+}
 K.briefPlaceSticker = function (s) { return placeSticker(s).then(function (w) { K.renderStickers(); K.updateTotals(); K.render(K.getT()); K.renderEditor(); return w; }); };
 
 /* stiker hasil brief ikut bergeser bila durasi adegan berubah (selama waktunya belum diubah tangan) */
@@ -7314,7 +7358,7 @@ async function applyBrief(B, mode) {
   var list = B.scenes.map(function (b) {
     var s = K.newSceneObj();
     s.narr = b.narr; s.dur = estDur(b.narr); s.key = newKey(); s.briefNo = b.no;
-    if (b.gambar.length) s.slots = b.gambar.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis }; });
+    if (b.gambar.length) s.slots = b.gambar.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis, stikers: (g.stikers || []).slice() }; });
     if (b.klip) s.clipSlot = { prompt: b.klip.prompt, pos: b.klip.pos, kode: b.klip.kode, dur: b.klip.dur };
     if (b.labels && b.labels.length) s.labelSlots = b.labels.map(function (l) { return { kode: l.kode, teks: l.teks }; });
     if (b.judul) s.briefJudul = b.judul;
@@ -7459,10 +7503,30 @@ K.renderSlots = function () {
     var top = mk('div', 'slot-top'); top.appendChild(mk('span', 'slot-tag', JENIS_NAMA[g.jenis] || g.jenis));
     top.appendChild(mk('span', 'slot-empty', 'slot kosong')); mid.appendChild(top);
     if (g.desc) mid.appendChild(mk('div', 'slot-desc', g.desc));
+    if (g.stikers && g.stikers.length) {
+      var nOn = slotStickerCount(s, g);
+      mid.appendChild(mk('div', 'slot-desc', 'Stiker: ' + g.stikers.join(' → ') + (nOn ? ' (terpasang ' + nOn + ')' : ' (belum dipasang)')));
+    }
     row.appendChild(mid);
     var acts = mk('div', 'slot-acts');
     var cp = mk('button', 'btn small', 'Salin prompt'); cp.type = 'button'; cp.disabled = !g.prompt; cp.addEventListener('click', function () { copy('Prompt ' + g.id, g.prompt); });
-    var dl = mk('button', 'btn small danger', 'Hapus'); dl.type = 'button'; K.armDelete(dl, 'Yakin?', function () { s.slots.splice(i, 1); if (!s.slots.length) delete s.slots; K.renderScenes(); K.renderEditor(); });
+    var dl = mk('button', 'btn small danger', 'Hapus'); dl.type = 'button'; K.armDelete(dl, 'Yakin?', function () { var t = slotTag(s, g); state.stickers = (state.stickers || []).filter(function (x) { return x.slotKey !== t; }); s.slots.splice(i, 1); if (!s.slots.length) delete s.slots; K.renderStickers(); K.renderScenes(); K.renderEditor(); });
+    if (g.stikers && g.stikers.length) {
+      var pk = mk('button', 'btn small', slotStickerCount(s, g) ? 'Pasang ulang stiker' : 'Pasang stiker'); pk.type = 'button';
+      pk.title = 'Pilih dulu gambar G ini di adegan (klik gambarnya), lalu tekan. Stiker dipasang bergantian selama gambar itu tampil.';
+      pk.addEventListener('click', function () {
+        var it = null; (s.items || []).forEach(function (x) { if (x.kind === 'image' && x.id === ui.itemId) it = x; });
+        if (!it) { K.setMsg('Pilih dulu gambar yang sesuai di adegan ini (klik gambarnya), lalu tekan Pasang stiker.', 'err'); return; }
+        pk.disabled = true;
+        placeSlotStickers(s, g, it).then(function (w) { K.renderStickers(); K.updateTotals(); K.render(K.getT()); K.renderEditor(); K.setMsg(w || 'Stiker ' + g.id + ' terpasang selama gambar terpilih tampil. Geser waktunya di jalur Stiker video bila perlu.', w ? 'err' : 'ok'); });
+      });
+      acts.appendChild(pk);
+      if (slotStickerCount(s, g)) {
+        var lp = mk('button', 'btn small danger', 'Lepas stiker'); lp.type = 'button';
+        K.armDelete(lp, 'Yakin?', function () { var t = slotTag(s, g); state.stickers = (state.stickers || []).filter(function (x) { return x.slotKey !== t; }); K.renderStickers(); K.render(K.getT()); K.renderEditor(); });
+        acts.appendChild(lp);
+      }
+    }
     acts.appendChild(cp); acts.appendChild(dl); row.appendChild(acts);
     body.appendChild(row);
   });
@@ -8848,7 +8912,7 @@ function describe() {
     var sd = { items: [] };
     for (k in s) if (!SKIP_SCENE[k] && typeof s[k] !== 'object' && typeof s[k] !== 'function') sd[k] = s[k];
     if (s.audio && s.asegs && !(s.asegs.length === 1 && s.asegs[0].a === 0 && Math.abs(s.asegs[0].b - s.audio.duration) < 0.011)) sd.asegs = s.asegs.map(function (g) { return { a: g.a, b: g.b }; });
-    if (s.slots && s.slots.length) sd.slots = s.slots.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis }; });
+    if (s.slots && s.slots.length) sd.slots = s.slots.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis, stikers: (g.stikers || []).slice() }; });
     if (s.clipSlot) sd.clipSlot = { prompt: s.clipSlot.prompt, pos: s.clipSlot.pos, kode: s.clipSlot.kode, dur: s.clipSlot.dur };
     if (s.labelSlots && s.labelSlots.length) sd.labelSlots = s.labelSlots.map(function (l) { return { kode: l.kode, teks: l.teks }; });
     if (s.subsManual && s.subs) sd.subs = s.subs.map(function (c) { return { a: c.a, b: c.b, t: c.t }; });
