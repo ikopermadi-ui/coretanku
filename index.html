@@ -90,6 +90,10 @@ input[type=password],input[type=text],input[list]{font:inherit;font-size:14px;he
 input[type=color]{height:38px;width:56px;padding:2px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
 .aud{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
 .aud-name{font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere;min-width:0}
+.bgmpart{display:grid;gap:6px;padding:8px 10px;margin:8px 0;border:1.5px dashed var(--line);border-radius:10px;background:var(--surface)}
+.bgmpart.ok{border-style:solid}
+.bgmpart-h{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.bgmpart-p{font-size:12.5px;color:var(--ink-2);overflow-wrap:anywhere;margin:0;max-height:6.5em;overflow:auto}
 .tools{display:flex;flex-direction:column;gap:4px}
 .badge{font:500 11px/1 var(--font-mono);padding:3px 6px;border-radius:3px;border:1px solid var(--line);color:var(--ink-2);align-self:flex-start}
 .grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
@@ -911,7 +915,12 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
           <input id="bgmInput" type="file" accept="audio/*" hidden>
           <span class="aud-name" id="bgmName">Belum ada. Musik diulang mengikuti panjang video.</span>
         </div>
-        <p class="hint">Volume musik diatur di Mixer volume, di atas.</p>
+        <p class="hint">Volume musik diatur di Mixer volume, di atas. Musik umum ini diputar di seluruh video; kosongkan kalau memakai musik per bagian.</p>
+        <div id="bgmParts" hidden>
+          <h3 style="margin:14px 0 4px;font-size:14px">Musik per bagian narasi</h3>
+          <p class="hint">Dari brief. Tiap bagian memutar satu lagu mulai adegan awal sampai adegan akhirnya, diulang bila lagunya lebih pendek, dengan fade masuk dan keluar. Salin prompt ke Suno, lalu pilih file hasilnya.</p>
+          <div id="bgmPartList"></div>
+        </div>
       </div>
         </div>
       </div>
@@ -3506,25 +3515,42 @@ K.voiceSpans = function () {
   return m;
 };
 var DUCK = 0.3;
-K.wireBgm = function (ctx, dest, from, tot, map, out) {
-  if (!state.bgm) return;
+/* turunkan musik saat ada suara; s0 = waktu mulai pemutaran bagian ini */
+K.duckBgm = function (dg, s0, map) {
+  var sp = K.voiceSpans(), inside = sp.some(function (x) { return x[0] <= s0 && s0 < x[1]; });
+  dg.gain.setValueAtTime(inside ? DUCK : 1, map(s0));
+  sp.forEach(function (x) {
+    if (x[1] <= s0) return;
+    if (x[0] > s0) { dg.gain.setValueAtTime(1, map(Math.max(s0, x[0] - 0.3))); dg.gain.linearRampToValueAtTime(DUCK, map(x[0])); }
+    dg.gain.setValueAtTime(DUCK, map(x[1]));
+    dg.gain.linearRampToValueAtTime(1, map(x[1] + 0.6));
+  });
+};
+/* satu lagu: bgm = { buf }, jendela [w0, w1] pada garis waktu; part = true bila lagu per bagian (pakai fade masuk dan keluar) */
+K.wireBgmTrack = function (ctx, dest, from, map, out, bgm, w0, w1, part) {
+  var s0 = Math.max(from, w0); if (w1 <= s0 + 0.05) return;
   var vg = ctx.createGain(); vg.gain.value = K.bgmGain(); vg.connect(dest);
-  var dg = ctx.createGain(); dg.connect(vg);
-  var bs = ctx.createBufferSource(); bs.buffer = state.bgm.buf; bs.loop = true; bs.connect(dg);
-  var w0 = map(from);
-  if (state.set.duck) {
-    var sp = K.voiceSpans(), inside = sp.some(function (x) { return x[0] <= from && from < x[1]; });
-    dg.gain.setValueAtTime(inside ? DUCK : 1, w0);
-    sp.forEach(function (x) {
-      if (x[1] <= from) return;
-      if (x[0] > from) { dg.gain.setValueAtTime(1, map(Math.max(from, x[0] - 0.3))); dg.gain.linearRampToValueAtTime(DUCK, map(x[0])); }
-      dg.gain.setValueAtTime(DUCK, map(x[1]));
-      dg.gain.linearRampToValueAtTime(1, map(x[1] + 0.6));
-    });
-  } else dg.gain.value = 1;
-  bs.start(w0, from % state.bgm.buf.duration);
-  try { bs.stop(map(tot)); } catch (e) {}
-  if (out) { out.nodes.push(bs, dg, vg); out.gains.push({ g: vg, f: K.bgmGain }); }
+  var fg = ctx.createGain(); fg.connect(vg);
+  var dg = ctx.createGain(); dg.connect(fg);
+  var bs = ctx.createBufferSource(); bs.buffer = bgm.buf; bs.loop = true; bs.connect(dg);
+  if (state.set.duck) K.duckBgm(dg, s0, map); else dg.gain.value = 1;
+  if (part) {
+    var len = w1 - s0, fi = Math.min(1.5, len / 2), fo = Math.min(1.5, len / 2), a = map(s0), z = map(w1);
+    if (s0 <= w0 + 0.001) { fg.gain.setValueAtTime(0, a); fg.gain.linearRampToValueAtTime(1, a + fi); } else fg.gain.setValueAtTime(1, a);
+    fg.gain.setValueAtTime(1, z - fo); fg.gain.linearRampToValueAtTime(0, z);
+  }
+  bs.start(map(s0), (s0 - w0) % bgm.buf.duration);
+  try { bs.stop(map(w1) + 0.05); } catch (e) {}
+  if (out) { out.nodes.push(bs, dg, fg, vg); out.gains.push({ g: vg, f: K.bgmGain }); }
+};
+K.wireBgm = function (ctx, dest, from, tot, map, out) {
+  if (state.bgm) K.wireBgmTrack(ctx, dest, from, map, out, state.bgm, 0, tot, false);
+  (state.bgmParts || []).forEach(function (p) {
+    if (!p.bgm) return;
+    var r = K.bgmPartRange(p); if (!r) return;
+    /* jendela diperlebar 0,5 detik di tiap sisi supaya lagu berurutan bertumpuk halus (crossfade) */
+    K.wireBgmTrack(ctx, dest, from, map, out, p.bgm, Math.max(0, r.t0 - 0.5), Math.min(tot, r.t1 + 0.5), true);
+  });
 };
 /* ubah volume yang sedang diputar tanpa menghentikan */
 K.liveGains = [];
@@ -4504,6 +4530,55 @@ $('#bgmInput').addEventListener('change', function (e) {
 $('#bgmDel').addEventListener('click', function () {
   state.bgm = null; $('#bgmName').textContent = 'Belum ada. Musik diulang mengikuti panjang video.'; $('#bgmDel').hidden = true;
 });
+
+/* ---------- musik per bagian narasi ----------
+   state.bgmParts = [{ kode, dari, sampai, noDari, noSampai, suasana, prompt, bgm: {buf, name, file} | null }]
+   dari dan sampai adalah kunci adegan (s.key), jadi tetap benar walau adegan digeser. */
+state.bgmParts = state.bgmParts || [];
+K.bgmPartRange = function (p) {
+  var a = null, z = null;
+  K.layoutTimes().forEach(function (o) { if (o.kind !== 'scene') return; if (o.s.key === p.dari) a = o; if (o.s.key === p.sampai) z = o; });
+  if (!a || !z || z.i < a.i) return null;
+  return { t0: a.start, t1: z.start + z.dur };
+};
+function bpEl(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function bpTime(t) { var m = Math.floor(t / 60), s = Math.round(t - m * 60); if (s === 60) { m++; s = 0; } return m + ':' + (s < 10 ? '0' : '') + s; }
+K.renderBgmParts = function () {
+  var wrap = $('#bgmParts'), list = $('#bgmPartList'); if (!wrap || !list) return;
+  var ps = state.bgmParts || []; wrap.hidden = !ps.length; list.textContent = '';
+  ps.forEach(function (p, i) {
+    var r = K.bgmPartRange(p), row = bpEl('div', 'bgmpart' + (p.bgm ? ' ok' : ''));
+    var h = bpEl('div', 'bgmpart-h');
+    h.appendChild(bpEl('b', null, p.kode));
+    h.appendChild(bpEl('span', 'hint', 'Adegan ' + p.noDari + (p.noSampai !== p.noDari ? ' sampai ' + p.noSampai : '') + (r ? ' · ' + bpTime(r.t0) + ' sampai ' + bpTime(r.t1) : ' · adegan tidak ditemukan, lagu tidak diputar')));
+    row.appendChild(h);
+    if (p.suasana) row.appendChild(bpEl('div', 'hint', 'Suasana: ' + p.suasana));
+    if (p.prompt) row.appendChild(bpEl('p', 'bgmpart-p', p.prompt));
+    var acts = bpEl('div', 'aud');
+    var cp = bpEl('button', 'btn small', 'Salin prompt'); cp.type = 'button'; cp.disabled = !p.prompt;
+    cp.addEventListener('click', function () { K.copyText(p.prompt).then(function (ok) { K.setMsg(ok ? 'Prompt ' + p.kode + ' disalin. Tempel di Suno.' : 'Gagal menyalin otomatis. Salin manual dari kotak.', ok ? 'ok' : 'err'); }); });
+    var pick = bpEl('button', 'btn small', p.bgm ? 'Ganti file audio' : 'Pilih file audio'); pick.type = 'button';
+    var inp = bpEl('input'); inp.type = 'file'; inp.accept = 'audio/*'; inp.hidden = true;
+    pick.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function (e) {
+      var f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
+      K.setMsg('Membaca musik ' + p.kode + '…');
+      K.decodeFile(f).then(function (buf) { p.bgm = { buf: buf, name: f.name, file: f }; K.renderBgmParts(); K.setMsg('Musik ' + p.kode + ' siap.', 'ok'); })
+        .catch(function () { K.setMsg('File musik itu tidak bisa dibaca. Coba MP3, M4A, atau WAV.', 'err'); });
+    });
+    acts.appendChild(cp); acts.appendChild(pick); acts.appendChild(inp);
+    if (p.bgm) {
+      var rm = bpEl('button', 'btn small', 'Hapus audio'); rm.type = 'button';
+      rm.addEventListener('click', function () { p.bgm = null; K.renderBgmParts(); });
+      acts.appendChild(rm);
+    }
+    var del = bpEl('button', 'btn small danger', 'Hapus bagian'); del.type = 'button';
+    K.armDelete(del, 'Yakin?', function () { state.bgmParts.splice(i, 1); K.renderBgmParts(); });
+    acts.appendChild(del);
+    acts.appendChild(bpEl('span', 'aud-name', p.bgm ? p.bgm.name : 'Belum ada file audio.'));
+    row.appendChild(acts); list.appendChild(row);
+  });
+};
 
 /* ---------- pengaturan ---------- */
 /* ukuran kanvas: pratinjau minimal 720p supaya tetap tajam saat mengedit; ekspor memakai resolusi pilihan */
@@ -6621,8 +6696,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v29', date: '16 Des 2026',
+  v: 'v30', date: '21 Des 2026',
   notes: [
+    ['v30', 'Musik per bagian narasi: brief JSON boleh memuat musik.bagian (kode, dariAdegan, sampaiAdegan, suasana, promptSuno). Tiap bagian jadi baris di panel Musik latar dengan tombol Salin prompt dan Pilih file audio. Lagu diputar dari adegan awal sampai adegan akhir bagiannya, diulang bila lebih pendek, dengan fade dan crossfade antarlagu, ikut menurun otomatis saat ada narasi, dan ikut tersimpan di proyek serta terekam di ekspor. Musik umum satu lagu tetap berfungsi.'],
     ['v29', 'Impor brief: stiker boleh ditaruh di dalam gambar (biasanya gambar G) sebagai daftar alias, misalnya "stiker": ["aha", "ragu"]. Di slot gambar ada tombol Pasang stiker: pilih gambarnya dulu, lalu stiker dipasang bergantian selama gambar itu tampil dengan efek silang. Stiker tingkat adegan (satu alias) tetap berlaku.'],
     ['v28', 'Nada suara Jernih dibuat lebih halus (tidak lagi menaikkan area tajam 3 kHz, malah menambah sedikit nada tinggi). Nada suara Hangat kini juga meredam area 3 kHz supaya suara mic murah tidak cempreng.'],
     ['v27', 'Perbaikan suara narasi: pemulus suara pecah (de-clipper Ringan/Kuat) dan pilihan nada suara (Jernih atau Hangat) di panel Bersihkan suara narasi. Bisa dipakai walau pengurangan noise dimatikan.'],
@@ -7135,7 +7211,7 @@ function syncMeta() {
   syncMeta();
 })();
 var clearAll0 = K.clearAll;
-K.clearAll = function () { K.metaSet({}); return clearAll0.apply(this, arguments); };
+K.clearAll = function () { K.metaSet({}); state.bgmParts = []; if (K.renderBgmParts) K.renderBgmParts(); return clearAll0.apply(this, arguments); };
 
 /* =================== validasi brief =================== */
 function extractJson(text) {
@@ -7258,6 +7334,19 @@ K.briefParse = function (text) {
   if (isObj(md.thumbnail) && (str(md.thumbnail.teks) || str(md.thumbnail.promptGemini))) X.push('Thumbnail: ' + [str(md.thumbnail.teks), str(md.thumbnail.promptGemini) ? 'prompt: ' + str(md.thumbnail.promptGemini) : ''].filter(Boolean).join(' | '));
   if (Array.isArray(md.ideShort) && md.ideShort.length) X.push('Ide Short: ' + md.ideShort.map(str).filter(Boolean).join(' ; '));
   if (isObj(data.musik) && str(data.musik.promptSuno)) X.push('Musik (Suno): ' + str(data.musik.promptSuno));
+  /* musik per bagian narasi: musik.bagian = [{ kode, dariAdegan, sampaiAdegan, suasana, promptSuno }] */
+  B.musik = [];
+  if (isObj(data.musik) && data.musik.bagian !== undefined && data.musik.bagian !== null) {
+    if (!Array.isArray(data.musik.bagian)) W.push('musik.bagian harus berupa daftar, diabaikan.');
+    else data.musik.bagian.forEach(function (m, i) {
+      if (!isObj(m)) { W.push('musik.bagian ke-' + (i + 1) + ' bukan objek, dilewati.'); return; }
+      var d = Number(m.dariAdegan), z = m.sampaiAdegan === undefined || m.sampaiAdegan === null ? d : Number(m.sampaiAdegan);
+      if (!(d >= 1) || !(z >= d)) { W.push('musik.bagian ke-' + (i + 1) + ': dariAdegan dan sampaiAdegan harus angka adegan, dengan sampai tidak lebih kecil dari dari. Dilewati.'); return; }
+      if (typeof m.promptSuno !== 'string' || !m.promptSuno.trim()) W.push('musik.bagian ke-' + (i + 1) + ': promptSuno kosong.');
+      B.musik.push({ kode: str(m.kode) || 'M' + (i + 1), dari: d, sampai: z, suasana: str(m.suasana), prompt: typeof m.promptSuno === 'string' ? m.promptSuno.trim() : '' });
+    });
+  }
+  R.sum.musik = B.musik.length;
   if (isObj(data.midroll) && Number(data.midroll.setelahAdegan) > 0) X.push('Mid-roll: setelah adegan ' + Number(data.midroll.setelahAdegan));
   if (str(data.jenisVideo) === 'short' || str(data.rasio) === '9:16') W.push('Brief ini untuk short (rasio 9:16), sedangkan Coretan masih 16:9.');
   if (str(data.catatan)) X.push('Catatan: ' + str(data.catatan));
@@ -7368,6 +7457,17 @@ async function applyBrief(B, mode) {
   });
   var real = state.scenes.filter(function (s) { return !s.sample; }), after = real.length ? real[real.length - 1].id : null;
   K.insertScenes(list, after);
+  /* musik per bagian: kunci adegan dicari dari nomor adegan di brief */
+  if (B.musik && B.musik.length) {
+    var byNo = {}; B.scenes.forEach(function (b, bi) { byNo[b.no] = list[bi]; });
+    state.bgmParts = state.bgmParts || [];
+    B.musik.forEach(function (m) {
+      var a = byNo[m.dari], z = byNo[m.sampai];
+      if (!a || !z) { warns.push('Musik ' + m.kode + ': adegan ' + (a ? m.sampai : m.dari) + ' tidak ada di brief, bagian musik dilewati.'); return; }
+      state.bgmParts.push({ kode: m.kode, dari: a.key, sampai: z.key, noDari: m.dari, noSampai: m.sampai, suasana: m.suasana, prompt: m.prompt, bgm: null });
+    });
+    K.renderBgmParts();
+  }
   /* judul proyek */
   var titleEl = $('#prjTitle');
   if (B.judul) {
@@ -7402,7 +7502,7 @@ function check() {
     box.appendChild(ul);
   } else {
     var s = R.sum, card = mk('div', 'brief-sum');
-    card.appendChild(mk('b', null, s.adegan + ' adegan, ' + s.gambar + ' gambar, ' + s.klip + ' klip narator' + (s.label ? ', ' + s.label + ' label kapur' : '')));
+    card.appendChild(mk('b', null, s.adegan + ' adegan, ' + s.gambar + ' gambar, ' + s.klip + ' klip narator' + (s.label ? ', ' + s.label + ' label kapur' : '') + (s.musik ? ', ' + s.musik + ' bagian musik' : '')));
     card.appendChild(mk('span', null, (s.stiker ? s.stiker + ' stiker · ' : '') + (R.brief.judul ? 'judul: ' + R.brief.judul : 'tanpa judul') + (R.brief.meta.judulYouTube || R.brief.meta.deskripsi ? ' · ada metadata' : '')));
     box.appendChild(card);
     if (R.brief.meta.catatan) box.appendChild(mk('p', 'hint', 'Catatan brief: ' + R.brief.meta.catatan));
@@ -7451,7 +7551,7 @@ go.addEventListener('click', async function () {
     var warns = await applyBrief(R.brief, hasContent() ? m : 'append');
     var all = R.warnings.concat(warns), s = R.sum;
     box.textContent = '';
-    box.appendChild(mk('p', 'brief-h ok', '✔ Brief diterapkan: ' + s.adegan + ' adegan, ' + s.gambar + ' slot gambar, ' + s.klip + ' slot klip narator.'));
+    box.appendChild(mk('p', 'brief-h ok', '✔ Brief diterapkan: ' + s.adegan + ' adegan, ' + s.gambar + ' slot gambar, ' + s.klip + ' slot klip narator' + (s.musik ? ', ' + s.musik + ' bagian musik (lihat panel Musik latar)' : '') + '.'));
     box.appendChild(mk('p', 'hint', 'Narasi sudah jadi naskah subtitle (lihat tab Subtitle). Slot gambar ada di tab Properti tiap adegan, dengan tombol Salin prompt.'));
     if (R.brief.meta.catatan) box.appendChild(mk('p', 'hint', 'Catatan brief: ' + R.brief.meta.catatan));
     if (all.length) { var ul = mk('ul', 'brief-l warn'); all.slice(0, 14).forEach(function (w) { ul.appendChild(mk('li', null, w)); }); box.appendChild(ul); }
@@ -7471,7 +7571,7 @@ go.addEventListener('click', async function () {
   b.addEventListener('click', open); wrap.appendChild(b);
   var rs = K.renderScenes;
   K.renderScenes = function () {
-    var r = rs.apply(this, arguments); b.disabled = !!state.exporting;
+    var r = rs.apply(this, arguments); b.disabled = !!state.exporting; if (K.renderBgmParts && state.bgmParts && state.bgmParts.length) K.renderBgmParts();
     var rows = document.querySelectorAll('#sceneList .srow, .srow');
     Array.prototype.forEach.call(rows, function (li, i) {
       var s = state.scenes[i]; if (!s) return;
@@ -8907,6 +9007,10 @@ function describe() {
   var hc = state.set.handCustom;
   if (hc) h.hand = hc.def ? { def: true, tx: hc.tx, ty: hc.ty, size: hc.size } : (hc.src ? { src: refBlob(hc.src, 'tangan'), tx: hc.tx, ty: hc.ty, size: hc.size } : null);
   if (state.bgm) h.bgm = { name: state.bgm.name, src: state.bgm.file ? refBlob(state.bgm.file, state.bgm.name) : ref(state.bgm, function () { return Promise.resolve(wavBlob(state.bgm.buf)); }, state.bgm.name) };
+  if (state.bgmParts && state.bgmParts.length) h.bgmParts = state.bgmParts.map(function (p) {
+    return { kode: p.kode, dari: p.dari, sampai: p.sampai, noDari: p.noDari, noSampai: p.noSampai, suasana: p.suasana, prompt: p.prompt,
+      bgm: p.bgm ? { name: p.bgm.name, src: p.bgm.file ? refBlob(p.bgm.file, p.bgm.name) : ref(p.bgm, function () { return Promise.resolve(wavBlob(p.bgm.buf)); }, p.bgm.name) } : null };
+  });
   state.scenes.forEach(function (s) {
     if (s.sample) return;
     var sd = { items: [] };
@@ -9134,6 +9238,14 @@ async function openProject(file) {
     }
     var bgm = null;
     if (h.bgm && B[h.bgm.src]) { try { bgm = { buf: await K.decodeFile(B[h.bgm.src]), name: h.bgm.name, file: B[h.bgm.src] }; } catch (e) { missing++; } }
+    var bparts = [];
+    if (Array.isArray(h.bgmParts)) {
+      for (var bi = 0; bi < h.bgmParts.length; bi++) {
+        var hp = h.bgmParts[bi], pb = null;
+        if (hp.bgm && B[hp.bgm.src]) { try { pb = { buf: await K.decodeFile(B[hp.bgm.src]), name: hp.bgm.name, file: B[hp.bgm.src] }; } catch (e) { missing++; } }
+        bparts.push({ kode: hp.kode, dari: hp.dari, sampai: hp.sampai, noDari: hp.noDari, noSampai: hp.noSampai, suasana: hp.suasana || '', prompt: hp.prompt || '', bgm: pb });
+      }
+    }
 
     /* semua bahan siap: ganti proyek yang sedang terbuka */
     K.clearAll();
@@ -9150,6 +9262,7 @@ async function openProject(file) {
     state.bgm = bgm;
     $('#bgmName').textContent = bgm ? bgm.name : 'Belum ada. Musik diulang mengikuti panjang video.'; $('#bgmDel').hidden = !bgm;
     state.scenes = scenes; state.stickers = stickers; ui.stickerId = null;
+    state.bgmParts = bparts; K.renderBgmParts();
     K.prepEdges();
     K.renderStickers(); K.updateTotals();
     if (scenes.length) K.selectScene(scenes[0].id); else { K.renderScenes(); K.renderEditor(); K.render(0); }
@@ -9251,7 +9364,7 @@ async function exportOffline(opts) {
   try {
     var vc = await pickVideo(W, H, fps);
     if (!vc) return { ok: false, error: 'Encoder video tidak tersedia' };
-    var hasAudio = state.scenes.some(function (s) { return !!K.sceneAudioPlan(s); }) || !!state.bgm;
+    var hasAudio = state.scenes.some(function (s) { return !!K.sceneAudioPlan(s); }) || !!state.bgm || (state.bgmParts || []).some(function (p) { return !!p.bgm; });
     var ac = null;
     if (hasAudio) { ac = await pickAudio(); if (!ac) return { ok: false, error: 'Encoder audio tidak tersedia' }; }
 
