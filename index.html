@@ -469,6 +469,17 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .brief-mode{display:flex;flex-direction:column;gap:6px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface-2);font-size:14px}
 .btn.primary.armed{background:#b42318}
 .slot-list{display:flex;flex-direction:column;gap:8px}
+.sfx-row{display:grid;grid-template-columns:auto 1fr auto auto;gap:6px 8px;align-items:center;padding:6px 8px;border:1.5px solid var(--line);border-radius:8px;background:var(--surface);font-size:12.5px}
+.sfx-row.miss{border-style:dashed;border-color:#e11d48}
+.sfx-row .sfx-pos{grid-column:1/-1;color:var(--ink-2)}
+.sfx-row select{font-size:12px;padding:2px 4px}
+.tl-sublane{position:relative;height:36px;margin-top:6px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);background:var(--surface-2);touch-action:none}
+.tl-sublabel{position:sticky;left:6px;display:inline-block;font-size:11px;color:var(--ink-2);margin-top:2px;white-space:nowrap}
+.sl-blk{position:absolute;top:4px;bottom:4px;background:#dbeafe;border:1px solid #60a5fa;border-radius:5px;font-size:11px;color:#1e3a8a;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 8px;display:flex;align-items:center;cursor:grab;user-select:none;box-sizing:border-box}
+.sl-blk.alt{background:#e0e7ff;border-color:#818cf8}
+.sl-hd{position:absolute;top:0;bottom:0;width:11px;margin-left:-5px;cursor:ew-resize;z-index:3;background:linear-gradient(90deg,transparent 4px,#2563eb 4px,#2563eb 7px,transparent 7px)}
+.sl-edit{position:absolute;top:3px;bottom:3px;z-index:4;font-size:12px;border:2px solid #2563eb;border-radius:5px;padding:0 6px;box-sizing:border-box}
+#subStrip,.sub-axis{display:none}
 .slot{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 10px;align-items:center;padding:8px;border:1.5px dashed var(--line);border-radius:10px;background:var(--surface)}
 .slot-no{min-width:46px;height:46px;padding:0 6px;display:grid;place-items:center;border-radius:8px;border:2px dashed var(--accent);color:var(--accent);font:700 17px/1 var(--font-mono);background:color-mix(in srgb,var(--accent) 7%,transparent)}
 .slot.j-kapur .slot-no{border-color:#3d4a5c;color:#3d4a5c;background:#e3e9f0}
@@ -620,6 +631,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
             <span class="narr-label">Slot dari brief</span>
             <div class="slot-list" id="slotBody"></div>
             <p class="hint">Slot kosong menunggu gambar atau klipnya. Salin prompt, buat gambarnya di Gemini, lalu tambahkan seperti biasa. Pengisian slot yang lebih cepat menyusul.</p>
+          </div>
+          <div class="narr sfxbox" id="sfxBox" hidden>
+            <span class="narr-label">Efek suara adegan ini</span>
+            <div class="slot-list" id="sfxBody"></div>
           </div>
           <div class="narr" id="narr">
             <span class="narr-label">Narasi adegan ini</span>
@@ -921,6 +936,22 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
           <p class="hint">Dari brief. Tiap bagian memutar satu lagu mulai adegan awal sampai adegan akhirnya, diulang bila lagunya lebih pendek, dengan fade masuk dan keluar. Salin prompt ke Suno, lalu pilih file hasilnya.</p>
           <div id="bgmPartList"></div>
         </div>
+      </div>
+      <div class="panel" id="sfxPanel">
+        <h2>Efek suara</h2>
+        <p class="hint">Efek (ketukan pintu, lonceng, boom, dan seterusnya) dipakai lewat nama berkasnya, seperti alias stiker. Brief JSON memuat daftar efekSuara per adegan: berkas, paragraf, saat, volume. Pilih folder efek sekali, lalu semua efek di brief otomatis berbunyi di pratinjau dan ikut tercampur saat ekspor. Efek tidak ikut menurunkan musik.</p>
+        <label class="rng"><span>🔔 Efek suara (semua): <b id="sfxLbl">100%</b></span>
+          <input id="setSfx" type="range" min="0" max="200" step="5" value="100">
+        </label>
+        <div class="aud">
+          <button class="btn small" id="sfxPick" type="button">Pilih folder efek</button>
+          <button class="btn small" id="sfxPickF" type="button">Pilih berkas…</button>
+          <input id="sfxDir" type="file" webkitdirectory multiple hidden>
+          <input id="sfxInput" type="file" accept="audio/*" multiple hidden>
+          <span class="aud-name" id="sfxName">Pustaka kosong.</span>
+        </div>
+        <p class="hint" id="sfxStat" role="status"></p>
+        <div id="sfxMissBox" hidden><b style="font-size:13px">Belum ada di pustaka:</b><p class="hint" id="sfxMiss" style="margin:2px 0 0"></p></div>
       </div>
         </div>
       </div>
@@ -3001,7 +3032,7 @@ var cv = $('#stage'), cx = cv.getContext('2d');
 var state = {
   scenes: [], bgm: null, playing: false, exporting: false, fresh: true,
   set: { res: '720', fps: 30, bg: '#ffffff', fit: 'contain', hand: true, speed: 4, tool: 'pulpen', skin: 'sawo', sketchDetail: 50,
-         narrVol: 100, clipVol: 100, bgmVol: 25, duck: false, denoise: 'mid', declip: 'low', eq: 'off', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
+         narrVol: 100, clipVol: 100, bgmVol: 25, sfxVol: 100, duck: false, denoise: 'mid', declip: 'low', eq: 'off', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
          trType: 'pan', trDir: 'right', trSym: 'arrow', trColor: '#1D4ED8', trSize: 100, trDur: 1.6, inType: 'fade', inDir: 'right', inDur: 0.7, qual: 'std', title: '', vidName: '', imgAnim: '', chalkTx: null, chalkTy: null, chalkSize: 50,
          subOn: true, subSize: 5.5, subColor: '#ffffff', subBox: true, subBoxColor: '#000000', subBoxOp: 70, subPos: 'bottom', subWords: 7, subFont: 'sans', subAvoid: true }
 };
@@ -3496,7 +3527,7 @@ K.wireScene = function (ctx, dest, o, map, from, out) {
     var fg = ctx.createGain(); fg.connect(vg);
     var src = ctx.createBufferSource(); src.buffer = pt.buf; src.connect(fg);
     var fd = Math.min(0.006, len / 3);
-    fg.gain.setValueAtTime(0, when); fg.gain.linearRampToValueAtTime(1, when + fd);
+    if (skip <= 0.0005) { fg.gain.setValueAtTime(0, when); fg.gain.linearRampToValueAtTime(1, when + fd); } else fg.gain.setValueAtTime(1, when);
     fg.gain.setValueAtTime(1, when + len - fd); fg.gain.linearRampToValueAtTime(0, when + len);
     src.start(when, pt.off + skip, len);
     if (out) { out.nodes.push(src, fg, vg); out.gains.push({ g: vg, f: function () { return K.sceneGain(o.s); } }); }
@@ -4422,6 +4453,7 @@ function scheduleAudio(from, target) {
   var map = function (t) { return T0 + t; };
   K.layoutTimes().forEach(function (o) { if (o.kind === 'scene') K.wireScene(c, lim, o, map, from, out); });
   K.wireBgm(c, lim, from, tot, map, out);
+  if (K.wireSfx) K.wireSfx(c, lim, from, tot, map, out);
   K.liveGains = out.gains;
 }
 
@@ -5229,6 +5261,7 @@ function renderTimeline() {
     for (var i = s.items.length - 1; i >= 0; i--) { var row = el('div', 'tl-row'); row.appendChild(barEl(s, s.items[i])); rows.appendChild(row); }
     if (!s.items.length) rows.appendChild(el('div', 'tl-empty', 'Belum ada elemen. Tambahkan gambar atau teks dengan tombol di bawah.'));
   }
+  if (K.subLane && !state.exporting) { var slb = el('div', 'tl-sublabel', 'Subtitle · geser tepi kotak untuk waktu, geser kotak untuk memindah, klik dua kali untuk ubah teks'); inner.appendChild(slb); var sln = el('div', 'tl-sublane'); inner.appendChild(sln); K.subLane(s, sln, pps); }
   head = el('div', 'tl-head'); inner.appendChild(head);
   updateHead();
 }
@@ -6696,8 +6729,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v30', date: '21 Des 2026',
+  v: 'v31', date: '24 Des 2026',
   notes: [
+    ['v31', 'Efek suara: brief JSON boleh memuat efekSuara per adegan (kode, berkas, paragraf, saat, volume). Pilih folder efek di tab Suara; tiap efek berbunyi tepat di paragraf atau kata yang ditunjuk, bisa didengar di kartu adegan, dan ikut tercampur saat ekspor. Lapis narasi baru "fiksi" diterima. Subtitle kini punya jalur di timeline, di bawah suara narasi dan gambar: geser tepi kotak untuk mengubah waktu, geser kotak untuk memindah, klik dua kali untuk ubah teks. Ekspor: audio dirender per 30 detik (hemat memori untuk video panjang), antrean encoder tidak lagi bergantung pada timer yang diperlambat saat tab tidak terlihat, tab mendapat Web Lock supaya tidak dibekukan, ada peringatan untuk file sangat besar, dan efek fade-in kecil di tengah pemutaran dibuang.'],
     ['v30', 'Musik per bagian narasi: brief JSON boleh memuat musik.bagian (kode, dariAdegan, sampaiAdegan, suasana, promptSuno). Tiap bagian jadi baris di panel Musik latar dengan tombol Salin prompt dan Pilih file audio. Lagu diputar dari adegan awal sampai adegan akhir bagiannya, diulang bila lebih pendek, dengan fade dan crossfade antarlagu, ikut menurun otomatis saat ada narasi, dan ikut tersimpan di proyek serta terekam di ekspor. Musik umum satu lagu tetap berfungsi.'],
     ['v29', 'Impor brief: stiker boleh ditaruh di dalam gambar (biasanya gambar G) sebagai daftar alias, misalnya "stiker": ["aha", "ragu"]. Di slot gambar ada tombol Pasang stiker: pilih gambarnya dulu, lalu stiker dipasang bergantian selama gambar itu tampil dengan efek silang. Stiker tingkat adegan (satu alias) tetap berlaku.'],
     ['v28', 'Nada suara Jernih dibuat lebih halus (tidak lagi menaikkan area tajam 3 kHz, malah menambah sedikit nada tinggi). Nada suara Hangat kini juga meredam area 3 kHz supaya suara mic murah tidak cempreng.'],
@@ -7034,7 +7068,7 @@ function renderList(s) {
   });
 }
 function refreshAll(s) {
-  renderList(s); renderStrip(s); elStat.textContent = statText(s); updateNarrInfo(s); redraw();
+  renderList(s); renderStrip(s); elStat.textContent = statText(s); updateNarrInfo(s); laneRender(s); redraw();
 }
 function updateNarrInfo(s) {
   var inf = $('#narrSubInfo'); if (!inf) return;
@@ -7103,6 +7137,70 @@ function endDrag() {
 }
 elBlocks.addEventListener('pointerup', endDrag); elBlocks.addEventListener('pointercancel', endDrag);
 window.addEventListener('resize', function () { var s = curScene(); if (s && elText && !$('#paneSub').classList.contains('off')) renderStrip(s); });
+
+/* jalur subtitle di timeline (di bawah suara narasi dan gambar): geser tepi untuk waktu, geser kotak untuk memindah, klik dua kali untuk teks */
+var laneHost = null, lanePps = 0, laneDrag = null, laneTap = null;
+function laneRender(s) {
+  if (!laneHost || !laneHost.isConnected || !s || curScene() !== s) return;
+  laneHost.textContent = '';
+  var cues = K.subCues(s), pp = lanePps;
+  cues.forEach(function (c, i) {
+    var b = mk('div', 'sl-blk' + (i % 2 ? ' alt' : ''), c.t); b.dataset.i = i; b.title = c.t + ' (' + num(c.a) + ' – ' + num(c.b) + ' dtk)';
+    b.style.left = (c.a * pp) + 'px'; b.style.width = Math.max(6, (c.b - c.a) * pp) + 'px'; laneHost.appendChild(b);
+  });
+  cues.forEach(function (c, i) {
+    if (i === 0) { var h0 = mk('div', 'sl-hd'); h0.dataset.i = 0; h0.dataset.k = 'a'; h0.style.left = (c.a * pp) + 'px'; laneHost.appendChild(h0); }
+    var h = mk('div', 'sl-hd'); h.dataset.i = i; h.dataset.k = 'b'; h.style.left = (c.b * pp) + 'px'; laneHost.appendChild(h);
+  });
+}
+K.subLane = function (s, host, pp) { laneHost = host; lanePps = pp; laneRender(s); };
+function laneT(ev) { var r = laneHost.getBoundingClientRect(); return (ev.clientX - r.left) / lanePps; }
+function laneEndEdit() { var inp = laneHost && laneHost.querySelector('.sl-edit'); if (inp && inp.parentNode) inp.parentNode.removeChild(inp); }
+function laneEdit(s, i, blk) {
+  toManual(s); laneEndEdit();
+  var c = s.subs[i], inp = mk('input', 'sl-edit'); inp.type = 'text'; inp.value = c.t;
+  var w = Math.max(160, parseFloat(blk.style.width) || 160); inp.style.left = blk.style.left; inp.style.width = w + 'px';
+  laneHost.appendChild(inp); inp.focus(); inp.select();
+  inp.addEventListener('input', function () { c.t = inp.value; redraw(); });
+  var fin = function () { c.t = inp.value; laneEndEdit(); refreshAll(s); };
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === 'Escape') { e.preventDefault(); inp.removeEventListener('blur', fin); fin(); } e.stopPropagation(); });
+  inp.addEventListener('blur', fin);
+}
+document.addEventListener('pointerdown', function (ev) {
+  if (!laneHost || !laneHost.contains(ev.target) || ev.target.classList.contains('sl-edit') || state.exporting) return;
+  var s = curScene(); if (!s) return;
+  var hd = ev.target.closest('.sl-hd'), bk = ev.target.closest('.sl-blk');
+  if (!hd && !bk) return;
+  ev.preventDefault(); ev.stopPropagation(); if (state.playing) K.pause();
+  toManual(s);
+  var i = +(hd || bk).dataset.i, c = s.subs[i];
+  var now = Date.now();
+  if (bk && !hd && laneTap && laneTap.i === i && now - laneTap.t < 450) { laneTap = null; laneEdit(s, i, bk); return; }
+  laneTap = bk && !hd ? { i: i, t: now } : null;
+  laneDrag = hd ? { s: s, mode: 'h', i: i, k: hd.dataset.k } : { s: s, mode: 'm', i: i, t0: laneT(ev), a0: c.a, b0: c.b, moved: false, blk: bk };
+  dragging = true;
+}, true);
+document.addEventListener('pointermove', function (ev) {
+  if (!laneDrag) return;
+  var d = laneDrag, s = d.s;
+  if (d.mode === 'h') { setBoundary(s, d.i, d.k, Math.round(clamp(laneT(ev), 0, s.dur) * 20) / 20); }
+  else {
+    var dt = laneT(ev) - d.t0; if (Math.abs(dt) * lanePps > 3) d.moved = true; if (!d.moved) return;
+    var c = s.subs[d.i], len = d.b0 - d.a0, prev = s.subs[d.i - 1], next = s.subs[d.i + 1];
+    var a = clamp(Math.round((d.a0 + dt) * 20) / 20, 0, Math.max(0, s.dur - len));
+    c.a = r2(a); c.b = r2(a + len);
+    if (prev && prev.b > c.a) prev.b = Math.max(prev.a + 0.12, c.a);
+    if (next && next.a < c.b) next.a = Math.min(next.b - 0.12, c.b);
+  }
+  laneRender(s); redraw();
+}, true);
+function laneUp() {
+  if (!laneDrag) return; var d = laneDrag; laneDrag = null; dragging = false;
+  if (d.mode === 'm' && !d.moved) { var e = entryOf(d.s); if (e && K.seekGlobal) { K.stop(false); K.seekGlobal(e.start + clamp(d.s.subs[d.i].a + 0.05, 0, d.s.dur - 0.01)); } }
+  refreshAll(d.s);
+}
+document.addEventListener('pointerup', laneUp, true); document.addEventListener('pointercancel', laneUp, true);
+
 
 /* tombol pintas di blok Narasi (tab Properti) */
 var nb = $('#narrSubBtn');
@@ -7222,7 +7320,7 @@ function extractJson(text) {
 }
 /* hasil: { errors:[], warnings:[], brief:{...}|null, sum:{adegan,gambar,klip,stiker} } */
 K.briefParse = function (text) {
-  var R = { errors: [], warnings: [], brief: null, sum: { adegan: 0, gambar: 0, klip: 0, stiker: 0, label: 0 } }, E = R.errors, W = R.warnings;
+  var R = { errors: [], warnings: [], brief: null, sum: { adegan: 0, gambar: 0, klip: 0, stiker: 0, label: 0, efek: 0 } }, E = R.errors, W = R.warnings;
   var ex = extractJson(text), data;
   ex.notes.forEach(function (n) { W.push(n); });
   if (!ex.t) { E.push('Teks brief masih kosong. Tempel isi brief atau pilih file .json.'); return R; }
@@ -7242,13 +7340,13 @@ K.briefParse = function (text) {
   data.adegan.forEach(function (ad, i) {
     var no = isObj(ad) && (typeof ad.no === 'number' || (typeof ad.no === 'string' && ad.no.trim())) ? String(ad.no).trim() : String(i + 1), L = 'Adegan ' + no;
     if (!isObj(ad)) { E.push(L + ': isinya harus berupa objek { ... }.'); return; }
-    var sc = { no: no, narr: '', gambar: [], stiker: '', klip: null, labels: [], judul: str(ad.judul), titik: str(ad.titikKeputusan) };
+    var sc = { no: no, narr: '', gambar: [], stiker: '', klip: null, labels: [], sfx: [], judul: str(ad.judul), titik: str(ad.titikKeputusan) };
     if (Array.isArray(ad.narasi)) {
       /* versi 2: daftar paragraf { lapis, teks }; tiap paragraf jadi satu baris naskah (baris baru = jeda subtitle) */
-      var LAPIS = { D: 1, K: 1, P: 1, titik: 1, opini: 1, ajakan: 1 }, parts = [];
+      var LAPIS = { D: 1, K: 1, P: 1, fiksi: 1, titik: 1, opini: 1, ajakan: 1 }, parts = [];
       ad.narasi.forEach(function (p, pi) {
         if (isObj(p)) {
-          if (str(p.lapis) && !LAPIS[str(p.lapis)]) E.push(L + ', paragraf ' + (pi + 1) + ': lapis harus D, K, P, titik, opini, atau ajakan (tertulis "' + str(p.lapis).slice(0, 20) + '").');
+          if (str(p.lapis) && !LAPIS[str(p.lapis)]) E.push(L + ', paragraf ' + (pi + 1) + ': lapis harus D, K, P, fiksi, titik, opini, atau ajakan (tertulis "' + str(p.lapis).slice(0, 20) + '").');
           if (p.teks !== undefined && p.teks !== null && typeof p.teks !== 'string') E.push(L + ', paragraf ' + (pi + 1) + ': teks harus berupa teks.');
           else if (str(p.teks)) parts.push(str(p.teks));
         } else if (typeof p === 'string' && p.trim()) parts.push(p.trim());
@@ -7295,6 +7393,29 @@ K.briefParse = function (text) {
         if (!isObj(lb) || typeof lb.teks !== 'string' || !lb.teks.trim()) { E.push(L + ', label ke-' + (j + 1) + ': harus berupa objek dengan teks.'); return; }
         sc.labels.push({ kode: str(lb.kode) || ('T' + (j + 1)), teks: lb.teks.trim() });
       });
+    }
+    /* efek suara: [{ kode, berkas, paragraf, saat, volume, geser, catatan }]; posisi boleh juga satu teks: paragraf 2, saat "kata" */
+    if (ad.efekSuara !== undefined && ad.efekSuara !== null) {
+      if (!Array.isArray(ad.efekSuara)) E.push(L + ': field efekSuara harus berupa daftar.');
+      else {
+        var nPar = sc.narr ? sc.narr.split('\n').length : 0, VOLS = { halus: 1, sedang: 1, tebal: 1 };
+        ad.efekSuara.forEach(function (ef, j) {
+          if (!isObj(ef)) { E.push(L + ', efek ke-' + (j + 1) + ': harus berupa objek { kode, berkas, paragraf, saat, volume }.'); return; }
+          var kode = str(ef.kode) || ('E' + (j + 1)), EL = L + ', efek ' + kode;
+          var file = str(ef.berkas !== undefined ? ef.berkas : (ef.file !== undefined ? ef.file : ef.alias));
+          if (!file) { E.push(EL + ': berkas kosong.'); return; }
+          var pos = str(ef.posisi), par = Number(ef.paragraf), saat = str(ef.saat);
+          if (!(par >= 1)) { var mp = /paragraf\s*(\d+)/i.exec(pos); if (mp) par = +mp[1]; else { par = 1; W.push(EL + ': paragraf tidak diisi, dipakai paragraf 1.'); } }
+          if (!saat) {
+            var mq = /saat\s*[\"“”'‘’]+([^\"“”]+?)[\"“”'‘’]*\s*$/i.exec(pos);
+            saat = mq ? mq[1].trim() : (/akhir/i.test(pos) ? 'akhir' : 'awal');
+          }
+          var vol = str(ef.volume).toLowerCase() || 'sedang';
+          if (!VOLS[vol]) { E.push(EL + ': volume harus halus, sedang, atau tebal (tertulis "' + vol.slice(0, 20) + '").'); return; }
+          if (nPar && par > nPar) W.push(EL + ': paragraf ' + par + ' tidak ada (adegan ini hanya punya ' + nPar + ' paragraf), dipakai paragraf terakhir.');
+          sc.sfx.push({ kode: kode, berkas: file, paragraf: Math.floor(par), saat: saat, volume: vol, geser: isFinite(Number(ef.geser)) ? Number(ef.geser) : 0, catatan: str(ef.catatan) });
+        });
+      }
     }
     if (ad.stiker !== undefined && ad.stiker !== null && ad.stiker !== '') {
       if (typeof ad.stiker !== 'string') E.push(L + ': field stiker di tingkat adegan harus satu nama alias (teks). Untuk beberapa stiker, taruh daftarnya di dalam gambar G, misalnya "stiker": ["aha", "ragu"].');
@@ -7353,7 +7474,7 @@ K.briefParse = function (text) {
   B.meta.catatan = X.join('\n');
   if (E.length) return R;
   R.brief = B;
-  B.scenes.forEach(function (s) { R.sum.adegan++; R.sum.gambar += s.gambar.length; if (s.klip) R.sum.klip++; if (s.stiker) R.sum.stiker++; s.gambar.forEach(function (g) { R.sum.stiker += g.stikers.length; }); R.sum.label += s.labels.length; });
+  B.scenes.forEach(function (s) { R.sum.adegan++; R.sum.gambar += s.gambar.length; if (s.klip) R.sum.klip++; if (s.stiker) R.sum.stiker++; s.gambar.forEach(function (g) { R.sum.stiker += g.stikers.length; }); R.sum.label += s.labels.length; R.sum.efek += s.sfx.length; });
   return R;
 };
 
@@ -7450,6 +7571,7 @@ async function applyBrief(B, mode) {
     if (b.gambar.length) s.slots = b.gambar.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis, stikers: (g.stikers || []).slice() }; });
     if (b.klip) s.clipSlot = { prompt: b.klip.prompt, pos: b.klip.pos, kode: b.klip.kode, dur: b.klip.dur };
     if (b.labels && b.labels.length) s.labelSlots = b.labels.map(function (l) { return { kode: l.kode, teks: l.teks }; });
+    if (b.sfx && b.sfx.length) s.sfx = b.sfx.map(function (e) { return { kode: e.kode, berkas: e.berkas, paragraf: e.paragraf, saat: e.saat, volume: e.volume, geser: e.geser, catatan: e.catatan }; });
     if (b.judul) s.briefJudul = b.judul;
     if (b.titik) s.briefTitik = b.titik;
     if (b.stiker) s.stickerAlias = b.stiker;
@@ -7468,6 +7590,7 @@ async function applyBrief(B, mode) {
     });
     K.renderBgmParts();
   }
+  if (K.sfxMissing) { var mi = K.sfxMissing(); if (mi.length) warns.push('Efek suara: ' + mi.length + ' berkas belum ada di pustaka (' + mi.slice(0, 6).join(', ') + (mi.length > 6 ? ', …' : '') + '). Buka tab Suara, bagian Efek suara, lalu pilih folder efek.'); }
   /* judul proyek */
   var titleEl = $('#prjTitle');
   if (B.judul) {
@@ -7502,7 +7625,7 @@ function check() {
     box.appendChild(ul);
   } else {
     var s = R.sum, card = mk('div', 'brief-sum');
-    card.appendChild(mk('b', null, s.adegan + ' adegan, ' + s.gambar + ' gambar, ' + s.klip + ' klip narator' + (s.label ? ', ' + s.label + ' label kapur' : '') + (s.musik ? ', ' + s.musik + ' bagian musik' : '')));
+    card.appendChild(mk('b', null, s.adegan + ' adegan, ' + s.gambar + ' gambar, ' + s.klip + ' klip narator' + (s.label ? ', ' + s.label + ' label kapur' : '') + (s.musik ? ', ' + s.musik + ' bagian musik' : '') + (s.efek ? ', ' + s.efek + ' efek suara' : '')));
     card.appendChild(mk('span', null, (s.stiker ? s.stiker + ' stiker · ' : '') + (R.brief.judul ? 'judul: ' + R.brief.judul : 'tanpa judul') + (R.brief.meta.judulYouTube || R.brief.meta.deskripsi ? ' · ada metadata' : '')));
     box.appendChild(card);
     if (R.brief.meta.catatan) box.appendChild(mk('p', 'hint', 'Catatan brief: ' + R.brief.meta.catatan));
@@ -7551,7 +7674,7 @@ go.addEventListener('click', async function () {
     var warns = await applyBrief(R.brief, hasContent() ? m : 'append');
     var all = R.warnings.concat(warns), s = R.sum;
     box.textContent = '';
-    box.appendChild(mk('p', 'brief-h ok', '✔ Brief diterapkan: ' + s.adegan + ' adegan, ' + s.gambar + ' slot gambar, ' + s.klip + ' slot klip narator' + (s.musik ? ', ' + s.musik + ' bagian musik (lihat panel Musik latar)' : '') + '.'));
+    box.appendChild(mk('p', 'brief-h ok', '✔ Brief diterapkan: ' + s.adegan + ' adegan, ' + s.gambar + ' slot gambar, ' + s.klip + ' slot klip narator' + (s.musik ? ', ' + s.musik + ' bagian musik (lihat panel Musik latar)' : '') + (s.efek ? ', ' + s.efek + ' efek suara (lihat tab Suara)' : '') + '.'));
     box.appendChild(mk('p', 'hint', 'Narasi sudah jadi naskah subtitle (lihat tab Subtitle). Slot gambar ada di tab Properti tiap adegan, dengan tombol Salin prompt.'));
     if (R.brief.meta.catatan) box.appendChild(mk('p', 'hint', 'Catatan brief: ' + R.brief.meta.catatan));
     if (all.length) { var ul = mk('ul', 'brief-l warn'); all.slice(0, 14).forEach(function (w) { ul.appendChild(mk('li', null, w)); }); box.appendChild(ul); }
@@ -7848,7 +7971,7 @@ K.prepFrame = async function (t) {
   var v = s.video;
   var target = K.vidMap(s, Math.min(lt, Math.max(0, s.dur - 0.04))).src;
   try { if (!v.el.paused) v.el.pause(); await seekTo(v.el, target, 10000); } catch (x) {}
-  await new Promise(function (r) { setTimeout(r, 0); });
+  await new Promise(function (r) { var c = new MessageChannel(); c.port1.onmessage = function () { c.port1.close(); r(); }; c.port2.postMessage(0); });
 };
 
 /* ---------- sisipkan klip ---------- */
@@ -9011,6 +9134,7 @@ function describe() {
     return { kode: p.kode, dari: p.dari, sampai: p.sampai, noDari: p.noDari, noSampai: p.noSampai, suasana: p.suasana, prompt: p.prompt,
       bgm: p.bgm ? { name: p.bgm.name, src: p.bgm.file ? refBlob(p.bgm.file, p.bgm.name) : ref(p.bgm, function () { return Promise.resolve(wavBlob(p.bgm.buf)); }, p.bgm.name) } : null };
   });
+  if (K.sfxUsedFiles) { var uf = K.sfxUsedFiles(); if (uf.length) h.sfxLib = uf.map(function (u) { return { name: u.name, key: u.key, src: refBlob(u.file, u.name) }; }); }
   state.scenes.forEach(function (s) {
     if (s.sample) return;
     var sd = { items: [] };
@@ -9019,6 +9143,7 @@ function describe() {
     if (s.slots && s.slots.length) sd.slots = s.slots.map(function (g) { return { id: g.id, desc: g.desc, prompt: g.prompt, jenis: g.jenis, stikers: (g.stikers || []).slice() }; });
     if (s.clipSlot) sd.clipSlot = { prompt: s.clipSlot.prompt, pos: s.clipSlot.pos, kode: s.clipSlot.kode, dur: s.clipSlot.dur };
     if (s.labelSlots && s.labelSlots.length) sd.labelSlots = s.labelSlots.map(function (l) { return { kode: l.kode, teks: l.teks }; });
+    if (s.sfx && s.sfx.length) sd.sfx = s.sfx.map(function (e) { return { kode: e.kode, berkas: e.berkas, paragraf: e.paragraf, saat: e.saat, volume: e.volume, geser: e.geser, catatan: e.catatan }; });
     if (s.subsManual && s.subs) sd.subs = s.subs.map(function (c) { return { a: c.a, b: c.b, t: c.t }; });
     if (s.audio) sd.audio = { name: s.audioName || '', src: s.audioBlob ? refBlob(s.audioBlob, s.audioName) : ref(s.audio, function () { return Promise.resolve(wavBlob(s.audio)); }, s.audioName) };
     if (s.video) sd.video = { name: s.video.name, start: s.video.start, segs: K.vidSegs(s).map(function (g) { return { a: g.a, b: g.b }; }), fit: s.video.fit, vol: s.video.vol, src: refBlob(s.video.file, s.video.name) };
@@ -9160,7 +9285,7 @@ async function save(ev) {
 var CTRL = [['setRes', 'res', 'change'], ['setFps', 'fps', 'change'], ['setBg', 'bg', 'input'], ['setHand', 'hand', 'change', 1], ['setSpeed', 'speed', 'input'], ['setDetail', 'sketchDetail', 'input'],
   ['setFlow', 'flow', 'change'], ['setTextFont', 'textFont', 'change'], ['setTextColor', 'textColor', 'input'], ['setTool', 'tool', 'change'], ['setSkin', 'skin', 'change'],
   ['trType', 'trType', 'change'], ['trDir', 'trDir', 'change'], ['trSym', 'trSym', 'change'], ['trColor', 'trColor', 'input'], ['trSize', 'trSize', 'input'], ['trDur', 'trDur', 'input'], ['setQual', 'qual', 'change'], ['prjTitle', 'title', 'input'], ['vidName', 'vidName', 'input'], ['inType', 'inType', 'change'], ['inDir', 'inDir', 'change'], ['inDur', 'inDur', 'input'],
-  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setDenoise', 'denoise', 'change'], ['setDeclip', 'declip', 'change'], ['setEq', 'eq', 'change'], ['setBgm', 'bgmVol', 'input'], ['setDuck', 'duck', 'change', 1],
+  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setDenoise', 'denoise', 'change'], ['setDeclip', 'declip', 'change'], ['setEq', 'eq', 'change'], ['setBgm', 'bgmVol', 'input'], ['setSfx', 'sfxVol', 'input'], ['setDuck', 'duck', 'change', 1],
   ['setSubOn', 'subOn', 'change', 1], ['setSubSize', 'subSize', 'input'], ['setSubColor', 'subColor', 'input'], ['setSubBox', 'subBox', 'change', 1], ['setSubBoxColor', 'subBoxColor', 'input'], ['setSubBoxOp', 'subBoxOp', 'input'], ['setSubPos', 'subPos', 'change'], ['setSubWords', 'subWords', 'change'], ['setSubFont', 'subFont', 'change'], ['setSubAvoid', 'subAvoid', 'change', 1]];
 function applySettings(set) {
   var k; for (k in set) state.set[k] = set[k];
@@ -9247,6 +9372,12 @@ async function openProject(file) {
       }
     }
 
+    if (Array.isArray(h.sfxLib) && K.sfxAdd) {
+      for (var xi = 0; xi < h.sfxLib.length; xi++) {
+        var xl = h.sfxLib[xi];
+        if (B[xl.src] && !(K.sfxHas && K.sfxHas(xl.key || xl.name))) { try { await K.sfxAdd(new File([B[xl.src]], xl.name || (xl.key + '.wav'), { type: B[xl.src].type || 'audio/wav' })); } catch (e) { missing++; } }
+      }
+    }
     /* semua bahan siap: ganti proyek yang sedang terbuka */
     K.clearAll();
     h.set = h.set || {};
@@ -9262,7 +9393,7 @@ async function openProject(file) {
     state.bgm = bgm;
     $('#bgmName').textContent = bgm ? bgm.name : 'Belum ada. Musik diulang mengikuti panjang video.'; $('#bgmDel').hidden = !bgm;
     state.scenes = scenes; state.stickers = stickers; ui.stickerId = null;
-    state.bgmParts = bparts; K.renderBgmParts();
+    state.bgmParts = bparts; K.renderBgmParts(); if (K.renderSfx) K.renderSfx();
     K.prepEdges();
     K.renderStickers(); K.updateTotals();
     if (scenes.length) K.selectScene(scenes[0].id); else { K.renderScenes(); K.renderEditor(); K.render(0); }
@@ -9301,6 +9432,159 @@ $('#prjInput').addEventListener('change', function (e) { var f = e.target.files 
 window.addEventListener('beforeunload', function (e) { if (K.projectDirty()) { e.preventDefault(); e.returnValue = ''; } });
 K.saveProject = save; K.openProject = openProject; K.describeProject = describe;
 emptyFp = describe().fp; savedFp = emptyFp;
+})();
+
+(function () {
+'use strict';
+/* Efek suara: pustaka berkas (nama berkas tanpa ekstensi = alias), posisi dari paragraf narasi, pemutaran dan ekspor */
+var K = window.__coretan, $ = K.$, state = K.state;
+state.sfxLib = state.sfxLib || {};
+var VOL = { halus: 0.28, sedang: 0.55, tebal: 0.95 };
+function norm(n) { return String(n == null ? '' : n).toLowerCase().replace(/\.[a-z0-9]{2,5}$/, '').trim(); }
+function mk(tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function tfmt(t) { var m = Math.floor(t / 60), x = t - m * 60; return m + ':' + (x < 10 ? '0' : '') + x.toFixed(1); }
+K.sfxNorm = norm;
+K.sfxHas = function (n) { return !!state.sfxLib[norm(n)]; };
+K.sfxGain = function (e) { var v = VOL[e.volume] != null ? VOL[e.volume] : VOL.sedang, g = state.set.sfxVol; return v * (g == null ? 100 : g) / 100; };
+
+/* waktu lokal (detik dari awal adegan) sebuah efek, dari posisi paragraf dan kata pemicu */
+K.sfxTime = function (s, e) {
+  var P = String(s.narr || '').split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean);
+  if (!P.length || !K.subCues) return null;
+  var cues = K.subCues(s); if (!cues.length) return null;
+  var W = state.set.subWords || 7, pi = clamp((e.paragraf | 0) || 1, 1, P.length) - 1, chunks = P.map(function (p) { return K.splitNarr(p, W); });
+  var total = 0; chunks.forEach(function (c) { total += c.length; });
+  var saat = String(e.saat || 'awal').trim(), low = saat.toLowerCase(), t;
+  var idx = 0, base = 0; for (var j = 0; j < pi; j++) base += chunks[j].length;
+  var para = P[pi], phrase = (low === 'awal' || low === 'akhir' || !saat) ? '' : saat, ci = para.toLowerCase().indexOf(phrase.toLowerCase());
+  if (phrase && ci < 0) { phrase = ''; }
+  if (total === cues.length) {
+    var mine = chunks[pi];
+    if (low === 'akhir') { var lc = cues[base + mine.length - 1]; t = lc ? lc.b - 0.1 : null; }
+    else if (phrase) {
+      var cur = 0, found = -1, off = 0;
+      for (var k = 0; k < mine.length; k++) {
+        var at = para.indexOf(mine[k].t, cur); if (at < 0) at = cur;
+        if (ci >= at && ci < at + mine[k].t.length + 1) { found = k; off = ci - at; break; }
+        cur = at + mine[k].t.length;
+      }
+      if (found < 0) found = 0;
+      var cu = cues[base + found], ln = Math.max(1, mine[found].t.length);
+      t = cu.a + (cu.b - cu.a) * clamp(off / ln, 0, 0.95);
+    } else t = cues[base].a;
+  } else {
+    /* baris subtitle sudah diedit manual: hitung sebanding jumlah huruf */
+    var chars = 0, before = 0; P.forEach(function (p, q) { chars += p.length + 1; if (q < pi) before += p.length + 1; });
+    var t0 = cues[0].a, t1 = cues[cues.length - 1].b, pos = before + (low === 'akhir' ? para.length : (phrase ? ci : 0));
+    t = t0 + (t1 - t0) * clamp(pos / Math.max(1, chars), 0, 1);
+  }
+  if (t == null) return null;
+  return clamp(t + (Number(e.geser) || 0), 0, Math.max(0, s.dur - 0.05));
+};
+
+K.wireSfx = function (ctx, dest, from, tot, map, out) {
+  K.layoutTimes().forEach(function (o) {
+    if (o.kind !== 'scene' || !o.s.sfx || !o.s.sfx.length) return;
+    o.s.sfx.forEach(function (e) {
+      var lib = state.sfxLib[norm(e.berkas)]; if (!lib || !lib.buf) return;
+      var lt = K.sfxTime(o.s, e); if (lt == null) return;
+      var abs = o.start + lt, cap = lib.buf.duration > 12, len = Math.min(lib.buf.duration, 12);
+      if (abs + len <= from + 0.001 || abs >= tot) return;
+      var skip = Math.max(0, from - abs), when = map(abs + skip), l = len - skip;
+      var vg = ctx.createGain(); vg.gain.value = K.sfxGain(e); vg.connect(dest);
+      var fg = ctx.createGain(); fg.connect(vg);
+      var src = ctx.createBufferSource(); src.buffer = lib.buf; src.connect(fg);
+      if (skip <= 0.0005) { fg.gain.setValueAtTime(0, when); fg.gain.linearRampToValueAtTime(1, when + 0.003); } else fg.gain.setValueAtTime(1, when);
+      var fo = cap ? Math.min(0.6, l / 2) : Math.min(0.01, l / 3);
+      fg.gain.setValueAtTime(1, when + l - fo); fg.gain.linearRampToValueAtTime(0, when + l);
+      src.start(when, skip, l);
+      if (out) { out.nodes.push(src, fg, vg); out.gains.push({ g: vg, f: function () { return K.sfxGain(e); } }); }
+    });
+  });
+};
+
+/* ---------- pustaka ---------- */
+K.sfxAdd = async function (file) {
+  var key = norm(file.name); if (!key) return false;
+  var old = state.sfxLib[key]; if (old && old.file && old.file.size === file.size) return true;
+  var buf = await K.decodeFile(file);
+  state.sfxLib[key] = { buf: buf, name: file.name, file: file };
+  return true;
+};
+function usedNames() {
+  var n = {}; state.scenes.forEach(function (s) { (s.sfx || []).forEach(function (e) { n[norm(e.berkas)] = e.berkas; }); }); return n;
+}
+K.sfxMissing = function () { var u = usedNames(), m = []; Object.keys(u).forEach(function (k) { if (!state.sfxLib[k]) m.push(u[k]); }); return m; };
+K.sfxUsedFiles = function () { var u = usedNames(), r = []; Object.keys(u).forEach(function (k) { var l = state.sfxLib[k]; if (l && l.file) r.push({ key: k, name: l.name, file: l.file }); }); return r; };
+K.sfxCount = function () { var n = 0; state.scenes.forEach(function (s) { n += (s.sfx || []).length; }); return n; };
+
+var busy = false;
+async function loadFiles(list) {
+  var files = Array.prototype.slice.call(list || []).filter(function (f) { return /^audio\//.test(f.type) || /\.(wav|mp3|m4a|ogg|aac|flac|opus)$/i.test(f.name); });
+  if (!files.length) { K.setMsg('Tidak ada berkas audio di pilihan itu. Pilih folder efek (berisi .wav atau .mp3).', 'err'); return; }
+  if (busy) return; busy = true; var ok = 0, bad = 0;
+  for (var i = 0; i < files.length; i++) {
+    K.setMsg('Membaca efek ' + (i + 1) + ' dari ' + files.length + '…');
+    try { if (await K.sfxAdd(files[i])) ok++; } catch (e) { bad++; }
+    if (i % 4 === 3) await new Promise(function (r) { setTimeout(r, 0); });
+  }
+  busy = false; K.renderSfx();
+  var mi = K.sfxMissing();
+  K.setMsg(ok + ' efek masuk pustaka' + (bad ? ', ' + bad + ' gagal dibaca' : '') + (mi.length ? '. Masih kurang untuk brief: ' + mi.join(', ') : (K.sfxCount() ? '. Semua efek di brief sudah ada.' : '.')), mi.length || bad ? 'err' : 'ok');
+}
+var pickDir = $('#sfxPick'), pickF = $('#sfxPickF'), inDir = $('#sfxDir'), inF = $('#sfxInput');
+if (pickDir) {
+  pickDir.addEventListener('click', function () { inDir.click(); });
+  pickF.addEventListener('click', function () { inF.click(); });
+  inDir.addEventListener('change', function (e) { var l = e.target.files; loadFiles(l).then(function () { inDir.value = ''; }); });
+  inF.addEventListener('change', function (e) { var l = e.target.files; loadFiles(l).then(function () { inF.value = ''; }); });
+  $('#setSfx').addEventListener('input', function (e) {
+    state.set.sfxVol = parseInt(e.target.value, 10); $('#sfxLbl').textContent = state.set.sfxVol + '%';
+    if (K.applyVolumes) K.applyVolumes();
+  });
+}
+K.renderSfx = function () {
+  var nm = $('#sfxName'); if (!nm) return;
+  var keys = Object.keys(state.sfxLib), used = usedNames(), miss = K.sfxMissing();
+  nm.textContent = keys.length ? keys.length + ' efek di pustaka.' : 'Pustaka kosong.';
+  var total = K.sfxCount();
+  $('#sfxStat').textContent = total ? total + ' efek di ' + state.scenes.filter(function (s) { return s.sfx && s.sfx.length; }).length + ' adegan, memakai ' + Object.keys(used).length + ' berkas berbeda.' : 'Belum ada efek di brief.';
+  $('#sfxMissBox').hidden = !miss.length; $('#sfxMiss').textContent = miss.join(', ');
+  K.renderSfxBox();
+};
+var prevNode = null;
+function preview(e) {
+  var lib = state.sfxLib[norm(e.berkas)]; if (!lib) return;
+  var c = K.ac(); c.resume();
+  try { if (prevNode) prevNode.stop(); } catch (x) {}
+  var g = c.createGain(); g.gain.value = K.sfxGain(e); g.connect(c.destination);
+  var src = c.createBufferSource(); src.buffer = lib.buf; src.connect(g); src.start(); prevNode = src;
+  setTimeout(function () { try { src.stop(); } catch (x) {} }, 5000);
+}
+K.renderSfxBox = function () {
+  var box = $('#sfxBox'); if (!box) return;
+  var s = K.selScene(), list = s && !s.video && s.sfx ? s.sfx : [];
+  box.hidden = !list.length; if (!list.length) return;
+  var body = $('#sfxBody'); body.textContent = '';
+  list.forEach(function (e, i) {
+    var lib = state.sfxLib[norm(e.berkas)], row = mk('div', 'sfx-row' + (lib ? '' : ' miss'));
+    row.appendChild(mk('b', null, e.kode));
+    row.appendChild(mk('span', null, e.berkas + (lib ? '' : '  (berkas belum ada di pustaka)')));
+    var sel = mk('select'); ['halus', 'sedang', 'tebal'].forEach(function (v) { var o = mk('option', null, v); o.value = v; if (e.volume === v) o.selected = true; sel.appendChild(o); });
+    sel.setAttribute('aria-label', 'Volume efek ' + e.kode);
+    sel.addEventListener('change', function () { e.volume = sel.value; if (K.applyVolumes) K.applyVolumes(); });
+    row.appendChild(sel);
+    var pb = mk('button', 'btn small', '▶'); pb.type = 'button'; pb.disabled = !lib; pb.title = 'Dengar efek ini'; pb.addEventListener('click', function () { preview(e); });
+    row.appendChild(pb);
+    var lt = K.sfxTime(s, e);
+    row.appendChild(mk('span', 'sfx-pos', 'Paragraf ' + e.paragraf + ', ' + (/^(awal|akhir)$/i.test(e.saat) ? e.saat : 'saat “' + e.saat + '”') + (lt != null ? ' · sekitar detik ' + tfmt(lt) + ' di adegan ini' : '') + (e.catatan ? ' · ' + e.catatan : '')));
+    body.appendChild(row);
+  });
+};
+var re2 = K.renderEditor;
+K.renderEditor = function () { var r = re2.apply(this, arguments); K.renderSfxBox(); return r; };
+K.renderSfx();
 })();
 
 (function () {
@@ -9348,13 +9632,27 @@ async function pickAudio() {
   return null;
 }
 
-async function mixAudio(tot) {
-  var oc = new OfflineAudioContext(2, Math.ceil(tot * AUD_SR), AUD_SR);
+/* satu potongan audio [c0, c1) detik: dirender per potongan supaya memori tidak membengkak untuk video panjang */
+async function mixChunk(tot, c0, c1) {
+  var n = Math.max(1, Math.round((c1 - c0) * AUD_SR));
+  var oc = new OfflineAudioContext(2, n, AUD_SR);
   var lim = K.makeLimiter(oc); lim.connect(oc.destination);
-  var map = function (t) { return t; };
-  K.layoutTimes().forEach(function (o) { if (o.kind === 'scene') K.wireScene(oc, lim, o, map, 0, null); });
-  K.wireBgm(oc, lim, 0, tot, map, null);
+  var map = function (t) { return t - c0; };
+  K.layoutTimes().forEach(function (o) { if (o.kind === 'scene' && o.start < c1 && o.start + o.dur > c0) K.wireScene(oc, lim, o, map, c0, null); });
+  K.wireBgm(oc, lim, c0, tot, map, null);
+  if (K.wireSfx) K.wireSfx(oc, lim, c0, tot, map, null);
   return oc.startRendering();
+}
+/* tunggu antrean encoder turun tanpa setTimeout (timer diperlambat browser saat tab tersembunyi) */
+function waitQ(enc, max) {
+  return new Promise(function (res) {
+    (function chk() {
+      if (enc.encodeQueueSize <= max) { res(); return; }
+      var done = false, fin = function () { if (done) return; done = true; enc.removeEventListener('dequeue', fin); chk(); };
+      enc.addEventListener('dequeue', fin);
+      yieldNow().then(function () { if (enc.encodeQueueSize <= max) fin(); });
+    })();
+  });
 }
 
 /* opts: { onProgress(frac, text), isCancelled() } -> { ok, blob, info } | { ok:false, cancelled?, error? } */
@@ -9364,7 +9662,7 @@ async function exportOffline(opts) {
   try {
     var vc = await pickVideo(W, H, fps);
     if (!vc) return { ok: false, error: 'Encoder video tidak tersedia' };
-    var hasAudio = state.scenes.some(function (s) { return !!K.sceneAudioPlan(s); }) || !!state.bgm || (state.bgmParts || []).some(function (p) { return !!p.bgm; });
+    var hasAudio = state.scenes.some(function (s) { return !!K.sceneAudioPlan(s) || (s.sfx && s.sfx.some(function (e) { return K.sfxHas(e.berkas); })); }) || !!state.bgm || (state.bgmParts || []).some(function (p) { return !!p.bgm; });
     var ac = null;
     if (hasAudio) { ac = await pickAudio(); if (!ac) return { ok: false, error: 'Encoder audio tidak tersedia' }; }
 
@@ -9378,17 +9676,24 @@ async function exportOffline(opts) {
 
     if (ac) {
       opts.onProgress(0, 'Menyiapkan audio…');
-      var buf = await mixAudio(tot);
       var aenc = new AudioEncoder({ output: function (c, m) { muxer.addAudioChunk(c, m); }, error: function (e) { err = e; } });
       aenc.configure(ac.cfg);
-      var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, CH = 4800;
-      for (var i = 0; i < buf.length; i += CH) {
-        var n = Math.min(CH, buf.length - i), d = new Float32Array(n * 2);
-        d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
-        var ad = new AudioData({ format: 'f32-planar', sampleRate: AUD_SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round(i / AUD_SR * 1e6), data: d });
-        aenc.encode(ad); ad.close();
-        if (err) throw err;
-        while (aenc.encodeQueueSize > 40) await sleep(1);
+      var CHUNK = 30, totSamp = Math.ceil(tot * AUD_SR), done = 0;
+      for (var c0 = 0; c0 < tot - 1e-6; c0 += CHUNK) {
+        if (opts.isCancelled()) { try { aenc.close(); venc.close(); } catch (e) {} return { ok: false, cancelled: true }; }
+        opts.onProgress(0, 'Menyiapkan audio… ' + Math.min(100, Math.round(c0 / tot * 100)) + '%');
+        var c1 = Math.min(tot, c0 + CHUNK), buf = await mixChunk(tot, c0, c1);
+        var L = buf.getChannelData(0), R = buf.numberOfChannels > 1 ? buf.getChannelData(1) : L, CH = 4800;
+        for (var i = 0; i < buf.length && done + i < totSamp; i += CH) {
+          var n = Math.min(CH, buf.length - i, totSamp - done - i), d = new Float32Array(n * 2);
+          d.set(L.subarray(i, i + n), 0); d.set(R.subarray(i, i + n), n);
+          var ad = new AudioData({ format: 'f32-planar', sampleRate: AUD_SR, numberOfFrames: n, numberOfChannels: 2, timestamp: Math.round((done + i) / AUD_SR * 1e6), data: d });
+          aenc.encode(ad); ad.close();
+          if (err) throw err;
+          await waitQ(aenc, 40);
+        }
+        done += buf.length; buf = null; L = R = null;
+        await yieldNow();
       }
       await aenc.flush(); aenc.close();
     }
@@ -9402,13 +9707,14 @@ async function exportOffline(opts) {
       var fr = new VideoFrame(cv, { timestamp: Math.round(f * 1e6 / fps), duration: dur });
       venc.encode(fr, { keyFrame: f % key === 0 });
       fr.close();
-      while (venc.encodeQueueSize > 10) await sleep(1);
+      await waitQ(venc, 10);
       if (f % 6 === 0) { opts.onProgress(f / N, 'Merender frame ' + (f + 1) + ' dari ' + N); await yieldNow(); }
     }
     await venc.flush(); venc.close();
     if (err) throw err;
     muxer.finalize();
-    return { ok: true, blob: new Blob([target.buffer], { type: 'video/mp4' }), info: vc.cfg.codec + (ac ? ' + ' + ac.cfg.codec : '') };
+    var outBlob = new Blob([target.buffer], { type: 'video/mp4' }); target.buffer = null; muxer = null;
+    return { ok: true, blob: outBlob, info: vc.cfg.codec + (ac ? ' + ' + ac.cfg.codec : '') };
   } catch (e) {
     return { ok: false, error: (e && e.message) ? e.message : String(e) };
   }
@@ -9453,7 +9759,7 @@ function refreshExportInfo() {
   $('#vidExt').textContent = '.' + (fmt === 'WebM' ? 'webm' : 'mp4');
   $('#exportEst').textContent = tot > 0 ? 'Perkiraan ukuran file paling besar sekitar ' + (mb < 10 ? mb.toFixed(1) : Math.round(mb)) + ' MB. Video dengan gambar yang banyak diam biasanya lebih kecil dari itu.' : '';
   var txt;
-  if (off) txt = 'Hasil: MP4 ' + sz.w + '×' + sz.h + ', ' + state.set.fps + ' fps. Dirender frame demi frame, jadi tidak perlu menunggu sepanjang durasi video (' + K.fmt(tot) + ').';
+  if (off) txt = 'Hasil: MP4 ' + sz.w + '×' + sz.h + ', ' + state.set.fps + ' fps. Dirender frame demi frame, jadi tidak perlu menunggu sepanjang durasi video (' + K.fmt(tot) + '). Tab harus tetap terbuka, tetapi tidak perlu terlihat.' + (mb > 1500 ? ' Perhatian: file sebesar ini memakan banyak memori; kalau gagal, turunkan resolusi atau kualitas.' : '');
   else if (supported) txt = 'Hasil: ' + fmt + ' ' + sz.w + '×' + sz.h + ', ' + state.set.fps + ' fps. Direkam real-time, jadi prosesnya selama durasi video (' + K.fmt(tot) + ').';
   else txt = 'Browser ini belum bisa mengekspor video. Coba Chrome atau Safari terbaru.';
   $('#exportInfo').textContent = txt;
@@ -9500,15 +9806,20 @@ function setExporting(on) {
   K.setCanvas(on ? K.expSize().h : Math.max(720, K.expSize().h));
   $('#prog').hidden = !on; $('#exportNote').hidden = !on;
   $('#cancelBtn').hidden = !(on && offlineMode);
-  $('#exportNote').textContent = offlineMode ? 'Biarkan tab ini tetap terbuka sampai selesai.' : 'Biarkan layar tetap menyala dan tab ini terbuka sampai selesai. Video direkam selama durasinya berjalan.';
+  $('#exportNote').textContent = offlineMode ? 'Jangan tutup tab ini dan jangan biarkan komputer tidur sampai selesai. Boleh pindah ke tab atau aplikasi lain, tetapi prosesnya bisa sedikit lebih lambat selama tab tidak terlihat.' : 'Biarkan layar tetap menyala dan tab ini terbuka sampai selesai. Video direkam selama durasinya berjalan.';
   $('#exportBtn').textContent = on ? (offlineMode ? 'Merender…' : 'Merekam…') : 'Ekspor video';
   ['setRes', 'setFps', 'setBg', 'setHand', 'setFlow', 'setTextFont', 'setTextColor', 'setSpeed', 'setTool', 'setSkin', 'setDetail', 'allAnim', 'handBtn', 'handReset', 'handSize', 'trType', 'trDir', 'trSym', 'trColor', 'trSize', 'trDur', 'resetAll', 'bgmBtn', 'prjSave', 'prjOpen'].forEach(function (id) { var n = $('#' + id); if (n) n.disabled = on; });
   if (on && K.showPane) K.showPane('exp');
   if (K.syncToolPill) K.syncToolPill();
   K.syncPlayBtn(); K.refreshUI();
 }
-function requestWake() { try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); } catch (e) {} }
-function releaseWake() { if (wake) { try { wake.release(); } catch (e) {} wake = null; } }
+var lockRel = null;
+function requestWake() {
+  try { if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (w) { wake = w; }).catch(function () {}); } catch (e) {}
+  /* Web Lock: browser tidak membekukan tab yang memegang kunci, jadi ekspor tetap jalan walau tab tidak sedang dilihat */
+  try { if (navigator.locks && !lockRel) navigator.locks.request('coretan-ekspor', function () { return new Promise(function (r) { lockRel = r; }); }).catch(function () {}); } catch (e) {}
+}
+function releaseWake() { if (wake) { try { wake.release(); } catch (e) {} wake = null; } if (lockRel) { try { lockRel(); } catch (e) {} lockRel = null; } }
 
 function showResult(blob, ext, tot) {
   setExporting(false);
@@ -9581,6 +9892,8 @@ function exportNow() {
   K.setCanvas(K.expSize().h);   /* ukuran hasil = resolusi pilihan (bukan ukuran pratinjau) */
   var tot = K.total();
   if (!canOff) { exportRealtime(tot); return; }
+  var estMB = (K.vidBitrate(cv.width, cv.height, state.set.fps) + 128000) * tot / 8 / 1048576;
+  if (estMB > 2200) { setExporting(false); K.setMsg('Perkiraan ukuran file bisa mencapai ' + Math.round(estMB) + ' MB, terlalu besar untuk disusun di memori browser. Turunkan resolusi ke 720p atau kualitas ke Hemat, atau bagi video jadi dua bagian.', 'err'); return; }
   cancelled = false; offlineMode = true; $('#cancelBtn').disabled = false;
   setExporting(true);
   $('#result').hidden = true; $('#bar').style.width = '0%';
