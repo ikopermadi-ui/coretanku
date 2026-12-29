@@ -46,7 +46,7 @@ h2{font-size:15px;font-weight:700;letter-spacing:.01em}
 .chip{font:500 12px/1 var(--font-mono);padding:7px 10px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink-2)}
 .layout{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
 .frame{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface-2)}
-#stage{display:block;width:100%;height:auto;aspect-ratio:16/9}
+#stage{display:block;width:100%;height:auto;aspect-ratio:var(--ar,16/9)}
 .transport{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .transport input[type=range]{flex:1 1 140px;min-width:0;accent-color:var(--accent)}
 .mono{font-family:var(--font-mono);font-size:12.5px;font-variant-numeric:tabular-nums;color:var(--ink-2)}
@@ -104,7 +104,7 @@ input[type=color]{height:38px;width:56px;padding:2px;border:1px solid var(--line
 .progress{height:8px;border-radius:4px;background:var(--surface-2);overflow:hidden}
 .bar{height:100%;width:0;background:var(--accent);transition:width .15s linear}
 #result{display:flex;flex-direction:column;gap:10px}
-#resVideo{width:100%;border-radius:8px;background:#000;aspect-ratio:16/9}
+#resVideo{width:100%;border-radius:8px;background:#000;aspect-ratio:var(--ar,16/9);max-height:72vh}
 .res-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .empty{padding:18px;text-align:center;border:1px dashed var(--line);border-radius:8px;color:var(--ink-2)}
 .empty .btn{margin-top:12px}
@@ -337,6 +337,8 @@ body{padding-block:14px 28px}
   .tabpane{display:contents}
   .stage-col{position:sticky;top:0;z-index:30;background:var(--frame);padding:6px 0;box-shadow:0 8px 10px -9px rgba(30,70,140,.4);order:1;gap:6px}
   .stage-col .frame{width:100%;max-width:520px;margin-inline:auto}
+  html[data-ratio="9:16"] #stage{width:auto;max-width:100%;max-height:52vh;margin-inline:auto}
+  html[data-ratio="1:1"] #stage{width:auto;max-width:100%;max-height:48vh;margin-inline:auto}
   .stage-col .transport{max-width:520px;margin-inline:auto;width:100%}
   .stage-col .msg{min-height:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .left-col{order:2} #editor{order:3} #dock{order:4} #itemCard{order:5} #audCol{order:5} #exportPanel{order:6} .more-col{order:7}
@@ -379,7 +381,7 @@ body{padding-block:14px 28px}
   .left-col,.right-col,.stage-col,.dock{min-height:0}
   .stage-col{overflow:hidden;gap:8px}
   .stage-col .frame{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:center;background:transparent;box-shadow:none;border-radius:0;container-type:size;overflow:visible}
-  #stage{width:min(100cqw,calc(100cqh * 16 / 9));height:auto;aspect-ratio:16/9;border-radius:14px;background:#fff;box-shadow:0 14px 34px -16px rgba(30,70,140,.5)}
+  #stage{width:min(100cqw,calc(100cqh * var(--arn,1.7778)));height:auto;aspect-ratio:var(--ar,16/9);border-radius:14px;background:#fff;box-shadow:0 14px 34px -16px rgba(30,70,140,.5)}
   .stage-col .msg{flex:none;min-height:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .left-col #scenesPanel{display:flex;flex-direction:column;overflow:hidden;gap:8px}
   .left-col .slist{flex:1 1 auto;min-height:90px;overflow:auto;overscroll-behavior:contain}
@@ -959,7 +961,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
         <div class="panel" id="exportPanel">
         <h2>Ekspor video</h2>
         <div class="grid2" id="expOpts">
-          <label class="f">Resolusi
+          <label class="f">Rasio layar
+            <select id="setRatio"><option value="16:9" selected>16:9 · YouTube biasa (mendatar)</option><option value="9:16">9:16 · Short, Reels, TikTok (tegak)</option><option value="1:1">1:1 · Persegi</option></select>
+          </label>
+          <label class="f">Resolusi (sisi pendek)
             <select id="setRes"><option value="360">360p (file kecil)</option><option value="480">480p</option><option value="720">720p (seimbang)</option><option value="1080">1080p (tajam)</option></select>
           </label>
           <label class="f">Kualitas
@@ -3031,7 +3036,7 @@ var cv = $('#stage'), cx = cv.getContext('2d');
 
 var state = {
   scenes: [], bgm: null, playing: false, exporting: false, fresh: true,
-  set: { res: '720', fps: 30, bg: '#ffffff', fit: 'contain', hand: true, speed: 4, tool: 'pulpen', skin: 'sawo', sketchDetail: 50,
+  set: { res: '720', ratio: '16:9', fps: 30, bg: '#ffffff', fit: 'contain', hand: true, speed: 4, tool: 'pulpen', skin: 'sawo', sketchDetail: 50,
          narrVol: 100, clipVol: 100, bgmVol: 25, sfxVol: 100, duck: false, denoise: 'mid', declip: 'low', eq: 'off', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
          trType: 'pan', trDir: 'right', trSym: 'arrow', trColor: '#1D4ED8', trSize: 100, trDur: 1.6, inType: 'fade', inDir: 'right', inDur: 0.7, qual: 'std', title: '', vidName: '', imgAnim: '', chalkTx: null, chalkTy: null, chalkSize: 50,
          subOn: true, subSize: 5.5, subColor: '#ffffff', subBox: true, subBoxColor: '#000000', subBoxOp: 70, subPos: 'bottom', subWords: 7, subFont: 'sans', subAvoid: true }
@@ -3084,7 +3089,6 @@ var sampleSVGs = [
 ];
 
 /* ---------- adegan: satu narasi + beberapa elemen (gambar digambar, gambar tempel, teks) ---------- */
-var ASPECT = 16 / 9;
 function loadImage(url) {
   return new Promise(function (resolve) {
     var im = new Image();
@@ -3099,9 +3103,9 @@ function newImageItem(url, name, role) {
     if (!im) return null;
     var a = (im.naturalWidth || im.width) / (im.naturalHeight || im.height);
     var it = { id: ++uid, kind: 'image', img: im, url: url, name: name || '', anim: (role !== 'sticker' && state.set.imgAnim) || 'sketch', speed: 'auto',
-               x: 0.5, y: 0.5, w: Math.min(0.92, 0.92 * a / ASPECT), start: 0, end: null, edge: null, edgeDetail: -1 };
+               x: 0.5, y: 0.5, w: Math.min(0.92, 0.92 * a / window.__coretan.asp()), start: 0, end: null, edge: null, edgeDetail: -1 };
     if (role === 'sticker') {
-      it.anim = 'pop'; it.w = Math.min(0.3, 0.45 * a / ASPECT); it.x = 0.8; it.y = 0.62;
+      it.anim = 'pop'; it.w = Math.min(0.3, 0.45 * a / window.__coretan.asp()); it.x = 0.8; it.y = 0.62;
     }
     return it;
   });
@@ -3175,6 +3179,11 @@ var sampleSticker = '<svg xmlns="http://www.w3.org/2000/svg" width="400" height=
 window.__coretan = { $: $, cv: cv, cx: cx, state: state, fmt: fmt, svgURI: svgURI, setMsg: setMsg, ac: ac, decodeFile: decodeFile,
   sampleSVGs: sampleSVGs, sampleSticker: sampleSticker, sampleSticker2: sampleSticker2, newScene: newScene, newImageItem: newImageItem, newTextItem: newTextItem, newSceneObj: newSceneObj, itemEnd: itemEnd, loadImage: loadImage, total: total, layoutTimes: layoutTimes,
   fileBase: fileBase, sceneNo: sceneNo, sceneName: sceneName, vidBitrate: vidBitrate, getT: function () { return curT; }, setT: function (v) { curT = v; } };
+/* ---------- rasio layar: 16:9 (mendatar), 9:16 (tegak), 1:1 (persegi) ---------- */
+window.__coretan.RATIOS = { '16:9': { a: 16 / 9, css: '16 / 9' }, '9:16': { a: 9 / 16, css: '9 / 16' }, '1:1': { a: 1, css: '1 / 1' } };
+window.__coretan.ratioKey = function () { return window.__coretan.RATIOS[state.set.ratio] ? state.set.ratio : '16:9'; };
+window.__coretan.asp = function () { return window.__coretan.RATIOS[window.__coretan.ratioKey()].a; };   /* lebar / tinggi layar */
+window.__coretan.unit = function (W, H) { return Math.min(H, W * 9 / 16); };   /* satuan ukuran tulisan, tangan, tanda: setara tinggi layar 16:9 */
 })();
 
 (function () {
@@ -3786,12 +3795,13 @@ function drawHand(x, y, H, alpha, chalk) {
   if (!(c && c.img) && !svg) return;
   cx.save();
   cx.globalAlpha *= alpha;
-  cx.shadowColor = 'rgba(0,0,0,.28)'; cx.shadowBlur = H * 0.014; cx.shadowOffsetX = H * 0.004; cx.shadowOffsetY = H * 0.008;
+  var U = K.unit(cx.canvas.width, cx.canvas.height);
+  cx.shadowColor = 'rgba(0,0,0,.28)'; cx.shadowBlur = U * 0.014; cx.shadowOffsetX = U * 0.004; cx.shadowOffsetY = U * 0.008;
   if (c && c.img) {
-    var sc = (H * c.size / 100) / c.img.height, w = c.img.width * sc, h = c.img.height * sc;
+    var sc = (U * c.size / 100) / c.img.height, w = c.img.width * sc, h = c.img.height * sc;
     cx.drawImage(c.img, x - c.tx * w, y - c.ty * h, w, h);
   } else {
-    var s = (H * 0.44) / K.HAND_TIP.size;
+    var s = (U * 0.44) / K.HAND_TIP.size;
     cx.drawImage(svg, x - K.HAND_TIP.x * s, y - K.HAND_TIP.y * s, K.HAND_TIP.size * s, K.HAND_TIP.size * s);
   }
   cx.restore();
@@ -3799,28 +3809,28 @@ function drawHand(x, y, H, alpha, chalk) {
 
 /* ---------- papan tulis: papan.png (K.boardImg) atau papan hijau buatan sendiri bila file tidak ada ---------- */
 var procBoard = null;
-function makeProcBoard() {
-  var c = document.createElement('canvas'); c.width = 1280; c.height = 720;
+function makeProcBoard(bw, bh) {
+  var c = document.createElement('canvas'); c.width = bw; c.height = bh;
   var g = c.getContext('2d'), f = 26, seed = 7;
   function rnd() { seed = (seed * 16807) % 2147483647; return seed / 2147483647; }
-  var wd = g.createLinearGradient(0, 0, 0, 720); wd.addColorStop(0, '#9a6a37'); wd.addColorStop(1, '#7a4f26');
-  g.fillStyle = wd; g.fillRect(0, 0, 1280, 720);
-  var gr = g.createLinearGradient(0, f, 1280, 720 - f); gr.addColorStop(0, '#2f5a4a'); gr.addColorStop(1, '#1f3f33');
-  g.fillStyle = gr; g.fillRect(f, f, 1280 - 2 * f, 720 - 2 * f);
+  var wd = g.createLinearGradient(0, 0, 0, bh); wd.addColorStop(0, '#9a6a37'); wd.addColorStop(1, '#7a4f26');
+  g.fillStyle = wd; g.fillRect(0, 0, bw, bh);
+  var gr = g.createLinearGradient(0, f, bw, bh - f); gr.addColorStop(0, '#2f5a4a'); gr.addColorStop(1, '#1f3f33');
+  g.fillStyle = gr; g.fillRect(f, f, bw - 2 * f, bh - 2 * f);
   g.fillStyle = '#fff';
   for (var i = 0; i < 38; i++) {
     g.globalAlpha = 0.012 + rnd() * 0.02;
-    g.beginPath(); g.ellipse(f + rnd() * (1280 - 2 * f), f + rnd() * (720 - 2 * f), 40 + rnd() * 170, 14 + rnd() * 50, rnd() * 3, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.ellipse(f + rnd() * (bw - 2 * f), f + rnd() * (bh - 2 * f), 40 + rnd() * 170, 14 + rnd() * 50, rnd() * 3, 0, Math.PI * 2); g.fill();
   }
   g.globalAlpha = 1;
   var sh = g.createLinearGradient(0, f, 0, f + 22); sh.addColorStop(0, 'rgba(0,0,0,.35)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
-  g.fillStyle = sh; g.fillRect(f, f, 1280 - 2 * f, 22);
-  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.strokeRect(f, f, 1280 - 2 * f, 720 - 2 * f);
+  g.fillStyle = sh; g.fillRect(f, f, bw - 2 * f, 22);
+  g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 3; g.strokeRect(f, f, bw - 2 * f, bh - 2 * f);
   return c;
 }
 K.drawBoard = function (W, H) {
   var im = K.boardImg;
-  if (!im) { if (!procBoard) procBoard = makeProcBoard(); im = procBoard; }
+  if (!im) { var bw = Math.max(2, Math.round(720 * W / H)), bh = 720; if (!procBoard || procBoard.width !== bw) procBoard = makeProcBoard(bw, bh); im = procBoard; }
   var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(W / iw, H / ih), w = iw * k, h = ih * k;
   cx.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
 };
@@ -4127,7 +4137,7 @@ function applyExit(ex, it, W, H) {
   return function () {
     var ps = clamp((q - a1) / (a2 - a1), 0, 1);
     var wx = W / 2 + d.x * 0.628 * W, wy = H / 2 + d.y * 0.628 * H;
-    var size = ((d.x ? 0.26 : 0.17) * H * set.trSize / 100) / 0.78 / 2;
+    var size = ((d.x ? 0.26 : 0.17) * K.unit(W, H) * set.trSize / 100) / 0.78 / 2;
     var tip = K.drawSymbol(set.trSym, wx, wy, size, Math.atan2(d.y, d.x), ps, set.trColor);
     if (!tip) return null;
     return { tip: tip, handA: ps < 1 ? 1 : Math.max(0, 1 - (q - a2) / 0.08) };
@@ -4203,12 +4213,12 @@ function wrap(text, spec, maxW) {
 }
 
 function layout(it, W, H) {
-  var zw = it.w * W, fs = H * (SIZES[it.size] || SIZES.m), lines, lh, need, widest;
+  var U = K.unit(W, H), zw = it.w * W, fs = U * (SIZES[it.size] || SIZES.m), lines, lh, need, widest;
   for (var n = 0; n < 10; n++) {
     lines = wrap(it.text, specOf(fs), zw);
     lh = fs * 1.28; need = lines.length * lh;
     widest = lines.reduce(function (a, l) { return Math.max(a, l.w); }, 0);
-    if (widest <= zw * 1.001 || fs <= H * 0.028) break;
+    if (widest <= zw * 1.001 || fs <= U * 0.028) break;
     fs *= 0.92;
   }
   var top = it.y * H - need / 2, cxm = it.x * W, left = it.align === 'left';
@@ -4217,7 +4227,7 @@ function layout(it, W, H) {
     l.y = top + k * lh;
   });
   var minx = lines.length ? Math.min.apply(null, lines.map(function (l) { return l.x; })) : cxm;
-  var pad = H * 0.03;
+  var pad = U * 0.03;
   var plate = it.plate ? { x: minx - pad, y: top - pad * 0.6, w: widest + pad * 2, h: need + pad * 1.2, r: pad } : null;
   var chars = lines.reduce(function (a, l) { return a + l.t.replace(/\s/g, '').length; }, 0);
   return { lines: lines, fs: fs, lh: lh, spec: specOf(fs), plate: plate, chars: chars,
@@ -4400,7 +4410,7 @@ function drawTransition(e, lt, W, H) {
   if (sym && q > a1) {
     ps = clamp((q - a1) / (a2 - a1), 0, 1);
     var wx = W / 2 + d.x * 0.628 * W, wy = H / 2 + d.y * 0.628 * H;
-    var size = ((d.x ? 0.26 : 0.17) * H * set.trSize / 100) / 0.78 / 2;
+    var size = ((d.x ? 0.26 : 0.17) * K.unit(W, H) * set.trSize / 100) / 0.78 / 2;
     tip = drawSymbol(set.trSym, wx, wy, size, Math.atan2(d.y, d.x), ps, set.trColor);
   }
   cx.restore();
@@ -4615,16 +4625,52 @@ K.renderBgmParts = function () {
 /* ---------- pengaturan ---------- */
 /* ukuran kanvas: pratinjau minimal 720p supaya tetap tajam saat mengedit; ekspor memakai resolusi pilihan */
 function expH() { var r = parseInt(state.set.res, 10); return r >= 240 && r <= 2160 ? r : 720; }
-K.expSize = function () { var h = expH(); return { w: Math.round(h * 16 / 9), h: h }; };
-K.setCanvas = function (h) {
-  var w = Math.round(h * 16 / 9);
-  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+K.expRes = expH;
+/* res = sisi pendek (360/480/720/1080). Sisi panjang dibulatkan ke genap supaya encoder video senang. */
+K.dims = function (res) {
+  var a = K.asp(), lg = 2 * Math.round(res * (a >= 1 ? a : 1 / a) / 2);
+  return a > 1 ? { w: lg, h: res } : (a < 1 ? { w: res, h: lg } : { w: res, h: res });
+};
+K.expSize = function () { return K.dims(expH()); };
+K.setCanvas = function (res) {
+  var d = K.dims(res);
+  if (cv.width !== d.w || cv.height !== d.h) { cv.width = d.w; cv.height = d.h; }
   K.render(K.getT());
 };
 function applyRes() {
   K.setCanvas(state.exporting ? expH() : Math.max(720, expH()));
   refreshExportInfo();
 }
+function applyRatioUI() {
+  var k = K.ratioKey(), r = K.RATIOS[k], root = document.documentElement;
+  root.setAttribute('data-ratio', k); root.style.setProperty('--ar', r.css); root.style.setProperty('--arn', String(r.a));
+  var sel = $('#setRatio'); if (sel && sel.value !== k) sel.value = k;
+}
+/* gambar yang tadinya "pas layar" / "penuhi layar" ikut menyesuaikan layar baru; yang diatur manual tetap, hanya yang menempel di tepi dijaga */
+function refitItem(it, oa, na) {
+  var iw = it.img && (it.img.naturalWidth || it.img.width), ih = it.img && (it.img.naturalHeight || it.img.height);
+  if (!iw || !ih || it.w == null) return;
+  var a = iw / ih, mid = Math.abs(it.x - 0.5) < 0.02 && Math.abs(it.y - 0.5) < 0.02;
+  if (mid && Math.abs(it.w - Math.min(0.92, 0.92 * a / oa)) < 0.015) { it.w = Math.min(0.92, 0.92 * a / na); return; }
+  if (mid && Math.abs(it.w - Math.max(1, a / oa)) < 0.015) { it.w = Math.max(1, a / na); return; }
+  var hO = it.w * oa / a, hN = it.w * na / a, top = it.y - hO / 2, bot = it.y + hO / 2;
+  if (bot > 0.92) it.y = bot - hN / 2; else if (top < 0.08) it.y = top + hN / 2;
+}
+K.setRatio = function (key, refit) {
+  if (!K.RATIOS[key]) key = '16:9';
+  var old = K.asp();
+  if (state.playing) K.stop(false);
+  state.set.ratio = key; applyRatioUI();
+  if (refit && K.asp() !== old) {
+    state.scenes.forEach(function (s) { (s.items || []).forEach(function (it) { if (it.kind !== 'text' && it.img) refitItem(it, old, K.asp()); }); });
+    (state.stickers || []).forEach(function (st) { if (st.img) refitItem(st, old, K.asp()); });
+  }
+  applyRes();
+  if (K.refreshInspector) K.refreshInspector();
+  if (refit && K.asp() !== old) K.setMsg('Rasio layar diubah ke ' + key + '. Gambar yang tadinya pas layar sudah disesuaikan; periksa lagi letak gambar lain dan stikernya.', 'ok');
+};
+$('#setRatio').addEventListener('change', function (e) { K.setRatio(e.target.value, e.isTrusted); });
+applyRatioUI();
 $('#setRes').addEventListener('change', function (e) { state.set.res = e.target.value; applyRes(); });
 $('#setQual').addEventListener('change', function (e) { state.set.qual = e.target.value; refreshExportInfo(); });
 function vidPlace() { $('#vidName').placeholder = K.fileBase(state.set.title, 'coretan-video'); }
@@ -4959,7 +5005,6 @@ resetBtn.addEventListener('click', function () {
 (function () {
 'use strict';
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, el = K.el, r1 = K.r1, clamp = K.clamp, cv = K.cv, cx = K.cx;
-var ASPECT = 16 / 9;
 var bodyEl = $('#edBody'), emptyEl = $('#edEmpty'), dSceneBody = $('#dockSceneBody'), dSceneEmpty = $('#dockSceneEmpty'), tlScroll = $('#tlScroll'), inner = $('#tlInner'), insp = $('#insp');
 var pps = 60, head = null, refs = {};
 
@@ -5386,7 +5431,7 @@ function numField(label, val, min, max, step, onch) {
 }
 function heightFrac(it) {
   if (it.kind === 'text') { var T = K.textLayout(it, cv.width, cv.height); return T ? T.bbox.h / cv.height : 0.1; }
-  return it.w * ASPECT * it.img.naturalHeight / it.img.naturalWidth;
+  return it.w * K.asp() * it.img.naturalHeight / it.img.naturalWidth;
 }
 function widthFrac(it) {
   if (it.kind === 'text') { var T = K.textLayout(it, cv.width, cv.height); return T ? T.bbox.w / cv.width : it.w; }
@@ -5508,8 +5553,8 @@ function renderInspector() {
   if (it.kind === 'image') {
     var fb = el('div'); fb.style.cssText = 'display:flex;flex-direction:column;gap:6px;flex:1';
     var a = it.img.naturalWidth / it.img.naturalHeight;
-    fb.appendChild(mkBtn('Pas layar', function () { it.w = Math.min(0.92, 0.92 * a / ASPECT); it.x = 0.5; it.y = 0.5; syncInspector(); K.render(K.getT()); }));
-    fb.appendChild(mkBtn('Penuhi layar', function () { it.w = Math.max(1, a / ASPECT); it.x = 0.5; it.y = 0.5; syncInspector(); K.render(K.getT()); }));
+    fb.appendChild(mkBtn('Pas layar', function () { it.w = Math.min(0.92, 0.92 * a / K.asp()); it.x = 0.5; it.y = 0.5; syncInspector(); K.render(K.getT()); }));
+    fb.appendChild(mkBtn('Penuhi layar', function () { it.w = Math.max(1, a / K.asp()); it.x = 0.5; it.y = 0.5; syncInspector(); K.render(K.getT()); }));
     pr.appendChild(fb);
   }
   sz.appendChild(pr);
@@ -5727,7 +5772,7 @@ function toCanvas(e) { var r = cv.getBoundingClientRect(); return { x: (e.client
 function hitTest(p, ent) {
   var s = ent.s, lt = K.getT() - ent.start, W = cv.width, H = cv.height, sel = (ui.sceneId === s.id) ? K.selItem() : null;
   if (sel) {
-    var b = boundsOf(sel, W, H), rad = 24 * W / 1280;
+    var b = boundsOf(sel, W, H), rad = 24 * Math.max(W, H) / 1280;
     if (Math.hypot(p.x - (b.x + b.w), p.y - (b.y + b.h)) <= rad) return { mode: 'resize', it: sel };
   }
   for (var i = s.items.length - 1; i >= 0; i--) {
@@ -5791,7 +5836,7 @@ K.drawOverlay = function (cur, lt, W, H) {
   var s = cur.s, it = K.selItem(); if (!it) return;
   var vis = lt >= it.start && lt <= K.itemEnd(s, it) + 1e-6;
   if (!vis) { cx.save(); cx.globalAlpha = 0.35; K.drawItem(s, it, lt, W, H, true); cx.restore(); }
-  var b = boundsOf(it, W, H), k = W / 1280;
+  var b = boundsOf(it, W, H), k = Math.max(W, H) / 1280;
   cx.save();
   cx.lineWidth = 4 * k; cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.setLineDash([]); cx.strokeRect(b.x, b.y, b.w, b.h);
   cx.lineWidth = 2 * k; cx.strokeStyle = '#1D4ED8'; cx.setLineDash([8 * k, 6 * k]); cx.strokeRect(b.x, b.y, b.w, b.h);
@@ -5900,7 +5945,7 @@ function drawOne(st, t, W, H, ghost) {
   cx.save();
   if (st.fx === 'blur') {
     cx.globalAlpha = a;
-    drawBlurred(st.img, r, (1 - a) * 28 * W / 1280);
+    drawBlurred(st.img, r, (1 - a) * 28 * Math.max(W, H) / 1280);
   } else if (st.fx === 'pop') {
     var sc = 0.55 + 0.45 * backOut(ph.tin);
     cx.globalAlpha = clamp(ph.tin / 0.3, 0, 1) * ph.tout;
@@ -5931,7 +5976,7 @@ K.drawStickerOverlay = function (t, W, H) {
   var st = K.selSticker(); if (!st) return;
   var vis = t >= st.start - 1e-6 && t <= sEnd(st) + 1e-6;
   if (!vis) { cx.save(); cx.globalAlpha = 0.35; drawOne(st, t, W, H, true); cx.restore(); }
-  var b = boundsOf(st, W, H), k = W / 1280;
+  var b = boundsOf(st, W, H), k = Math.max(W, H) / 1280;
   cx.save();
   cx.lineWidth = 4 * k; cx.strokeStyle = 'rgba(255,255,255,.95)'; cx.setLineDash([]); cx.strokeRect(b.x, b.y, b.w, b.h);
   cx.lineWidth = 2 * k; cx.strokeStyle = '#157A4B'; cx.setLineDash([8 * k, 6 * k]); cx.strokeRect(b.x, b.y, b.w, b.h);
@@ -5945,7 +5990,7 @@ K.drawStickerOverlay = function (t, W, H) {
 K.stickerHit = function (p, t) {
   var W = cv.width, H = cv.height, sel = K.selSticker();
   if (sel) {
-    var bs = boundsOf(sel, W, H), rad = 24 * W / 1280;
+    var bs = boundsOf(sel, W, H), rad = 24 * Math.max(W, H) / 1280;
     if (Math.hypot(p.x - (bs.x + bs.w), p.y - (bs.y + bs.h)) <= rad) return { mode: 'resize', it: sel };
   }
   for (var i = state.stickers.length - 1; i >= 0; i--) {
@@ -5974,7 +6019,7 @@ K.sceneSpan = function () {
 var DEF_H = 0.5;
 function placeDefault(st) {
   var a = (st.img.naturalWidth || 1) / (st.img.naturalHeight || 1);
-  var w = Math.min(0.6, DEF_H * (9 / 16) * a), hf = w * 16 / 9 / a;
+  var w = Math.min(0.6, DEF_H / K.asp() * a), hf = w * K.asp() / a;
   st.w = w; st.x = 1 - w / 2; st.y = 1 - hf / 2;
 }
 K.addStickerItem = function (item, name, opt) {
@@ -6288,7 +6333,7 @@ function renderInsp() {
     var b = document.createElement('button'); b.type = 'button'; b.disabled = dis;
     b.setAttribute('aria-label', ['atas', 'tengah', 'bawah'][r] + ' ' + ['kiri', 'tengah', 'kanan'][c]);
     b.addEventListener('click', function () {
-      var a = (st.img.naturalWidth || 1) / (st.img.naturalHeight || 1), wf = st.w, hf = st.w * 16 / 9 / a, m = 0.03;
+      var a = (st.img.naturalWidth || 1) / (st.img.naturalHeight || 1), wf = st.w, hf = st.w * K.asp() / a, m = 0.03;
       st.x = c === 0 ? wf / 2 + m : c === 1 ? 0.5 : 1 - wf / 2 - m; st.y = r === 0 ? hf / 2 + m : r === 1 ? 0.5 : 1 - hf / 2 - m;
       K.render(K.getT());
     });
@@ -6729,8 +6774,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v31', date: '24 Des 2026',
+  v: 'v32', date: '29 Des 2026',
   notes: [
+    ['v32', 'Rasio layar: pilih 16:9, 9:16 (Short, Reels, TikTok) atau 1:1 di tab Ekspor. Pratinjau, tulisan, tangan, subtitle, papan tulis, dan hasil ekspor ikut berubah. Resolusi = sisi pendek (1080p tegak = 1080×1920). Brief JSON dengan rasio 9:16 mengatur layar otomatis. Proyek lama tetap 16:9.'],
     ['v31', 'Efek suara: brief JSON boleh memuat efekSuara per adegan (kode, berkas, paragraf, saat, volume). Pilih folder efek di tab Suara; tiap efek berbunyi tepat di paragraf atau kata yang ditunjuk, bisa didengar di kartu adegan, dan ikut tercampur saat ekspor. Lapis narasi baru "fiksi" diterima. Subtitle kini punya jalur di timeline, di bawah suara narasi dan gambar: geser tepi kotak untuk mengubah waktu, geser kotak untuk memindah, klik dua kali untuk ubah teks. Ekspor: audio dirender per 30 detik (hemat memori untuk video panjang), antrean encoder tidak lagi bergantung pada timer yang diperlambat saat tab tidak terlihat, tab mendapat Web Lock supaya tidak dibekukan, ada peringatan untuk file sangat besar, dan efek fade-in kecil di tengah pemutaran dibuang.'],
     ['v30', 'Musik per bagian narasi: brief JSON boleh memuat musik.bagian (kode, dariAdegan, sampaiAdegan, suasana, promptSuno). Tiap bagian jadi baris di panel Musik latar dengan tombol Salin prompt dan Pilih file audio. Lagu diputar dari adegan awal sampai adegan akhir bagiannya, diulang bila lebih pendek, dengan fade dan crossfade antarlagu, ikut menurun otomatis saat ada narasi, dan ikut tersimpan di proyek serta terekam di ekspor. Musik umum satu lagu tetap berfungsi.'],
     ['v29', 'Impor brief: stiker boleh ditaruh di dalam gambar (biasanya gambar G) sebagai daftar alias, misalnya "stiker": ["aha", "ragu"]. Di slot gambar ada tombol Pasang stiker: pilih gambarnya dulu, lalu stiker dipasang bergantian selama gambar itu tampil dengan efek silang. Stiker tingkat adegan (satu alias) tetap berlaku.'],
@@ -6908,10 +6954,11 @@ function wrapLines(text, maxW) {
   return lines;
 }
 function layoutSub(text, t, W, H) {
-  var f = K.FONTS[SET.subFont] || K.FONTS.sans, fs = Math.max(8, Math.round(H * SET.subSize / 100)), vp = Math.round(fs * 0.3), hp = Math.round(fs * 0.5), lh = Math.round(fs * 1.22);
+  var f = K.FONTS[SET.subFont] || K.FONTS.sans, fs = Math.max(8, Math.round(K.unit(W, H) * SET.subSize / 100 * ((W < H * 0.8) ? 1.6 : 1))), vp = Math.round(fs * 0.3), hp = Math.round(fs * 0.5), lh = Math.round(fs * 1.22);
   cx.font = f.w + ' ' + fs + 'px ' + f.fam;
   var mx = W * 0.05, lo = mx, hi = W - mx, lines = wrapLines(text, hi - lo - 2 * hp), boxH = lines.length * lh + 2 * vp;
-  var yTop = SET.subPos === 'top' ? H * 0.05 : H - H * 0.05 - boxH;
+  var my = (W < H * 0.8) ? (SET.subPos === 'top' ? H * 0.1 : H * 0.17) : H * 0.05;   /* layar tegak: beri ruang untuk tampilan Shorts/Reels di tepi */
+  var yTop = SET.subPos === 'top' ? my : H - my - boxH;
   /* hindari stiker yang menempel di pita subtitle: pakai sisi bebas yang paling lebar */
   if (SET.subAvoid && K.stickerRectsAt) {
     var rects = K.stickerRectsAt(t, W, H).filter(function (r) { return r.y < yTop + boxH + 6 && r.y + r.h > yTop - 6; });
@@ -6929,7 +6976,7 @@ function layoutSub(text, t, W, H) {
       if (best && best[1] - best[0] >= W * 0.3) {
         lo = best[0]; hi = best[1];
         lines = wrapLines(text, hi - lo - 2 * hp); boxH = lines.length * lh + 2 * vp;
-        yTop = SET.subPos === 'top' ? H * 0.05 : H - H * 0.05 - boxH;
+        yTop = SET.subPos === 'top' ? my : H - my - boxH;
       }
     }
   }
@@ -7469,7 +7516,8 @@ K.briefParse = function (text) {
   }
   R.sum.musik = B.musik.length;
   if (isObj(data.midroll) && Number(data.midroll.setelahAdegan) > 0) X.push('Mid-roll: setelah adegan ' + Number(data.midroll.setelahAdegan));
-  if (str(data.jenisVideo) === 'short' || str(data.rasio) === '9:16') W.push('Brief ini untuk short (rasio 9:16), sedangkan Coretan masih 16:9.');
+  if (str(data.jenisVideo) === 'short' || str(data.rasio) === '9:16') B.rasio = '9:16'; else if (str(data.rasio) === '1:1') B.rasio = '1:1'; else if (str(data.rasio) === '16:9') B.rasio = '16:9';
+  if (B.rasio && B.rasio !== '16:9') X.push('Rasio layar: ' + B.rasio + ' (Coretan menyesuaikan otomatis saat brief diimpor).');
   if (str(data.catatan)) X.push('Catatan: ' + str(data.catatan));
   B.meta.catatan = X.join('\n');
   if (E.length) return R;
@@ -7565,6 +7613,7 @@ function hasContent() { return state.scenes.some(function (s) { return !s.sample
 async function applyBrief(B, mode) {
   var warns = [];
   if (mode === 'replace') K.clearAll();
+  if (B.rasio && B.rasio !== K.ratioKey()) K.setRatio(B.rasio, true);
   var list = B.scenes.map(function (b) {
     var s = K.newSceneObj();
     s.narr = b.narr; s.dur = estDur(b.narr); s.key = newKey(); s.briefNo = b.no;
@@ -8409,10 +8458,10 @@ async function place(blob, name, target, sticker) {
 function composedPrompt(line, target) {
   var st = STYLES[$('#aiStyle').value] || STYLES.sketch, p = st.pre + line;
   if (target === 'sticker') p += '. A single isolated subject centered with generous margin on a pure white background, no ground shadow.';
-  else if (st.pre) p += '. Wide 16:9 landscape composition, subject centered with generous margin.';
+  else if (st.pre) p += '. ' + ({ '9:16': 'Tall 9:16 portrait composition', '1:1': 'Square 1:1 composition' }[K.ratioKey()] || 'Wide 16:9 landscape composition') + ', subject centered with generous margin.';
   return p;
 }
-function aspectFor(target) { return target === 'sticker' ? '1:1' : '16:9'; }
+function aspectFor(target) { return target === 'sticker' ? '1:1' : K.ratioKey(); }
 function showPreview(blob) {
   pending = { blob: blob };
   var u = blobURL(blob), im = $('#aiImg');
@@ -9285,9 +9334,10 @@ async function save(ev) {
 var CTRL = [['setRes', 'res', 'change'], ['setFps', 'fps', 'change'], ['setBg', 'bg', 'input'], ['setHand', 'hand', 'change', 1], ['setSpeed', 'speed', 'input'], ['setDetail', 'sketchDetail', 'input'],
   ['setFlow', 'flow', 'change'], ['setTextFont', 'textFont', 'change'], ['setTextColor', 'textColor', 'input'], ['setTool', 'tool', 'change'], ['setSkin', 'skin', 'change'],
   ['trType', 'trType', 'change'], ['trDir', 'trDir', 'change'], ['trSym', 'trSym', 'change'], ['trColor', 'trColor', 'input'], ['trSize', 'trSize', 'input'], ['trDur', 'trDur', 'input'], ['setQual', 'qual', 'change'], ['prjTitle', 'title', 'input'], ['vidName', 'vidName', 'input'], ['inType', 'inType', 'change'], ['inDir', 'inDir', 'change'], ['inDur', 'inDur', 'input'],
-  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setDenoise', 'denoise', 'change'], ['setDeclip', 'declip', 'change'], ['setEq', 'eq', 'change'], ['setBgm', 'bgmVol', 'input'], ['setSfx', 'sfxVol', 'input'], ['setDuck', 'duck', 'change', 1],
+  ['setNarr', 'narrVol', 'input'], ['setClip', 'clipVol', 'input'], ['setRatio', 'ratio', 'change'], ['setDenoise', 'denoise', 'change'], ['setDeclip', 'declip', 'change'], ['setEq', 'eq', 'change'], ['setBgm', 'bgmVol', 'input'], ['setSfx', 'sfxVol', 'input'], ['setDuck', 'duck', 'change', 1],
   ['setSubOn', 'subOn', 'change', 1], ['setSubSize', 'subSize', 'input'], ['setSubColor', 'subColor', 'input'], ['setSubBox', 'subBox', 'change', 1], ['setSubBoxColor', 'subBoxColor', 'input'], ['setSubBoxOp', 'subBoxOp', 'input'], ['setSubPos', 'subPos', 'change'], ['setSubWords', 'subWords', 'change'], ['setSubFont', 'subFont', 'change'], ['setSubAvoid', 'subAvoid', 'change', 1]];
 function applySettings(set) {
+  if (!set.ratio) { set = Object.assign({}, set); set.ratio = '16:9'; }   /* proyek lama selalu 16:9 */
   var k; for (k in set) state.set[k] = set[k];
   CTRL.forEach(function (c) {
     var el = $('#' + c[0]), v = set[c[1]]; if (!el || v == null) return;
@@ -9607,13 +9657,13 @@ function canOffline() {
 }
 
 async function pickVideo(W, H, fps) {
-  var lvl = H >= 1080 ? (fps > 30 ? 0x2a : 0x28) : (fps > 30 ? 0x20 : 0x1f);
+  var lvl = Math.max(W, H) >= 1080 ? (fps > 30 ? 0x2a : 0x28) : (fps > 30 ? 0x20 : 0x1f);
   var bitrate = K.vidBitrate(W, H, fps);
   var list = [
     { codec: 'avc1.6400' + hex2(lvl), mux: 'avc' },
     { codec: 'avc1.4D00' + hex2(lvl), mux: 'avc' },
     { codec: 'avc1.4200' + hex2(lvl), mux: 'avc' },
-    { codec: H >= 1080 ? 'vp09.00.40.08' : 'vp09.00.31.08', mux: 'vp9' }
+    { codec: Math.max(W, H) >= 1080 ? 'vp09.00.40.08' : 'vp09.00.31.08', mux: 'vp9' }
   ];
   for (var i = 0; i < list.length; i++) {
     var cfg = { codec: list[i].codec, width: W, height: H, bitrate: bitrate, framerate: fps };
@@ -9803,7 +9853,7 @@ $('#saveBtn').addEventListener('click', function () { saveResult(false); });
 var cancelled = false, offlineMode = false;
 function setExporting(on) {
   state.exporting = on;
-  K.setCanvas(on ? K.expSize().h : Math.max(720, K.expSize().h));
+  K.setCanvas(on ? K.expRes() : Math.max(720, K.expRes()));
   $('#prog').hidden = !on; $('#exportNote').hidden = !on;
   $('#cancelBtn').hidden = !(on && offlineMode);
   $('#exportNote').textContent = offlineMode ? 'Jangan tutup tab ini dan jangan biarkan komputer tidur sampai selesai. Boleh pindah ke tab atau aplikasi lain, tetapi prosesnya bisa sedikit lebih lambat selama tab tidak terlihat.' : 'Biarkan layar tetap menyala dan tab ini terbuka sampai selesai. Video direkam selama durasinya berjalan.';
@@ -9889,7 +9939,7 @@ function exportNow() {
   if (!canOff && !supported) return;
   K.stop(false);
   K.prepEdges();
-  K.setCanvas(K.expSize().h);   /* ukuran hasil = resolusi pilihan (bukan ukuran pratinjau) */
+  K.setCanvas(K.expRes());   /* ukuran hasil = resolusi pilihan (bukan ukuran pratinjau) */
   var tot = K.total();
   if (!canOff) { exportRealtime(tot); return; }
   var estMB = (K.vidBitrate(cv.width, cv.height, state.set.fps) + 128000) * tot / 8 / 1048576;
