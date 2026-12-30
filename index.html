@@ -427,6 +427,9 @@ body{padding-block:14px 28px}
 
 /* ---- v14: potongan klip ---- */
 #dockSceneBody.is-vid #addRowImg>:not(#addArt){display:none !important}
+/* v36: tombol kembar. Di laptop (bilah atas tampil) tombol Gambar, Gambar AI, Teks, Teks seni, dan Klip video setelah ini di bawah disembunyikan; di HP tetap tampil karena bilah atas tidak ada. Adegan setelah ini dihapus (ada Adegan baru di panel kiri). */
+#edInsert{display:none !important}
+@media (min-width:1100px){#addDraw,#edAI,#addText,#addArt,#edInsertVid{display:none !important}#dockSceneBody.is-vid #addRowImg{display:none !important}}
 #dockSceneBody:not(.is-vid):not(.has-aud) #vidTools{display:none !important}
 #vidTools .cap{font:600 12px var(--font-body);color:var(--ink-2);align-self:center}
 .tl-row.vrow{height:54px}
@@ -845,7 +848,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
         <h2>Transisi antar adegan</h2>
         <div class="grid2">
           <label class="f">Jenis transisi
-            <select id="trType"><option value="pan">Geser kamera + tanda</option><option value="fade">Memudar</option><option value="none">Tanpa transisi</option></select>
+            <select id="trType"><option value="pan">Geser kamera + tanda</option><option value="fade">Memudar</option><option value="none" selected>Tanpa transisi</option></select>
           </label>
           <label class="f">Arah kamera
             <select id="trDir"><option value="right">Ke kanan</option><option value="down">Ke bawah</option><option value="left">Ke kiri</option><option value="up">Ke atas</option></select>
@@ -3046,7 +3049,7 @@ var state = {
   scenes: [], bgm: null, playing: false, exporting: false, fresh: true,
   set: { res: '720', ratio: '16:9', fps: 30, bg: '#ffffff', fit: 'contain', hand: true, speed: 4, tool: 'pulpen', skin: 'sawo', sketchDetail: 50,
          narrVol: 100, clipVol: 100, bgmVol: 25, sfxVol: 100, duck: false, denoise: 'mid', declip: 'low', eq: 'off', handCustom: null, flow: 'tulis', textFont: 'kalam', textSize: 'm', textColor: '#142320',
-         trType: 'pan', trDir: 'right', trSym: 'arrow', trColor: '#1D4ED8', trSize: 100, trDur: 1.6, inType: 'fade', inDir: 'right', inDur: 0.7, qual: 'std', title: '', vidName: '', imgAnim: '', chalkTx: null, chalkTy: null, chalkSize: 50,
+         trType: 'none', trDir: 'right', trSym: 'arrow', trColor: '#1D4ED8', trSize: 100, trDur: 1.6, inType: 'fade', inDir: 'right', inDur: 0.7, qual: 'std', title: '', vidName: '', imgAnim: 'zoom', chalkTx: null, chalkTy: null, chalkSize: 50,
          subOn: true, subSize: 5.5, subColor: '#ffffff', subBox: true, subBoxColor: '#000000', subBoxOp: 70, subPos: 'bottom', subWords: 7, subFont: 'sans', subAvoid: true }
 };
 var uid = 0, curT = 0;
@@ -4913,6 +4916,7 @@ K.animNote = function () {
   var n = $('#allAnimNote'), o = $('#allAnim').querySelector('option[value="' + (state.set.imgAnim || '__') + '"]');
   n.textContent = 'Mengubah semua gambar di semua adegan sekaligus' + (o ? '. Gambar baru otomatis: ' + o.textContent.replace(/:.*$/, '') + '.' : '.') + ' Satu gambar saja: klik gambarnya di timeline, lalu atur Cara muncul di Properti.';
 };
+K.animNote();
 /* transisi */
 function trChanged() {
   var t = K.total();
@@ -5137,6 +5141,8 @@ var fillBtn = el('button', 'addrow sec2', '🎬 Pasang klip berurutan'); fillBtn
 var aiBtn = el('button', 'addrow sec2', '✨ Gambar AI'); aiBtn.type = 'button'; aiBtn.id = 'aiScene';
 var addWrap = el('div', 'addwrap'); addWrap.appendChild(newBtn); addWrap.appendChild(addBtn); addWrap.appendChild(vidBtn); addWrap.appendChild(aiBtn); addWrap.appendChild(fillBtn);
 fillBtn.addEventListener('click', function () { K.openClipFill(null); });
+/* v35: panel adegan hanya Adegan baru dan Impor brief. Tiga tombol ini disembunyikan karena fungsinya ada di tempat lain (bilah atas: Gambar, Klip video, AI). */
+addBtn.hidden = vidBtn.hidden = aiBtn.hidden = true;
 listEl.insertAdjacentElement('afterend', addWrap);
 vidBtn.addEventListener('click', function () { K.openVideoPicker(null); });
 var insertAfterId = null;
@@ -7054,8 +7060,10 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v34', date: '30 Des 2026',
+  v: 'v36', date: '30 Des 2026',
   notes: [
+    ['v36', 'Tombol kembar dirapikan: tombol Adegan setelah ini dihapus (pakai Adegan baru di panel kiri). Di layar laptop, tombol Tambah gambar, Buat gambar dengan AI, Teks, dan Teks seni di bawah, serta Klip video setelah ini, disembunyikan karena sudah ada di bilah atas. Di HP semuanya tetap tampil.'],
+    ['v35', 'Bawaan baru: gambar muncul dengan Zoom pelan dan antar adegan Tanpa transisi (proyek lama tidak berubah, bisa diganti di Pengaturan). Panel Adegan di kiri disederhanakan: hanya Adegan baru dan Impor brief; Klip video, Gambar AI, dan gambar banyak tetap bisa dari bilah atas dan panel adegan.'],
     ['v34', 'Teks seni: tombol Teks seni (✨) membuat judul atau kata penting dengan 9 gaya huruf (Polos, Kartun, Neon, Gradien, 3D, Stiker, Retro, Kapur, Stabilo) dan 12 efek muncul (Bounce, Pop, Geser, Zoom, Putar, Balik, Gelombang, Mesin ketik, Blur, Glitch, Sebar, Sapu), muncul per huruf, kata, atau sekaligus, dengan kecepatan, warna, dan efek keluar. Bisa dipasang di adegan gambar maupun di atas klip video. Brief JSON boleh memuat teksSeni per adegan (teks, gaya, efek, arah, per, mulai, lama, posisi, ukuran, warna, kecepatan, huruf, keluar). Tulisan tangan yang lama tetap ada dan bisa diganti jenisnya di panel Teks. Ikut rasio 16:9, 9:16, dan 1:1.'],
     ['v33', 'Brief JSON: adegan boleh berjenis klip, "jenis": "klip" dengan kode, narasi (jadi subtitle), promptFlow, durasiDetik. Adegan klip berdiri sendiri dan menunggu file; pasang satu per satu (tombol Pasang klip) atau banyak sekaligus berurutan menurut nama file (tombol Pasang klip berurutan). Subtitle mengikuti suara di dalam klip.'],
     ['v32', 'Rasio layar: pilih 16:9, 9:16 (Short, Reels, TikTok) atau 1:1 di tab Ekspor. Pratinjau, tulisan, tangan, subtitle, papan tulis, dan hasil ekspor ikut berubah. Resolusi = sisi pendek (1080p tegak = 1080×1920). Brief JSON dengan rasio 9:16 mengatur layar otomatis. Proyek lama tetap 16:9.'],
@@ -9672,7 +9680,7 @@ folderBtn && folderBtn.addEventListener('click', async function () {
 
 K.deliver = deliver;
 var opening = false, clearAll0 = K.clearAll;
-K.clearAll = function () { if (!opening) { projName = null; state.set.title = ''; state.set.vidName = ''; state.set.imgAnim = ''; state.set.chalkTx = null; state.set.chalkTy = null; state.set.chalkSize = 50; if (K.animNote) K.animNote(); if (K.boardStat) K.boardStat(); $('#prjTitle').value = ''; $('#vidName').value = ''; if (K.vidPlace) K.vidPlace(); } return clearAll0.apply(this, arguments); };   /* proyek baru tidak boleh menimpa file proyek lama */
+K.clearAll = function () { if (!opening) { projName = null; state.set.title = ''; state.set.vidName = ''; state.set.imgAnim = 'zoom'; state.set.chalkTx = null; state.set.chalkTy = null; state.set.chalkSize = 50; if (K.animNote) K.animNote(); if (K.boardStat) K.boardStat(); $('#prjTitle').value = ''; $('#vidName').value = ''; if (K.vidPlace) K.vidPlace(); } return clearAll0.apply(this, arguments); };   /* proyek baru tidak boleh menimpa file proyek lama */
 var busy = false;
 function setBusy(on) { busy = on; ['prjSave', 'prjOpen', 'prjFolder'].forEach(function (id) { var b = $('#' + id); if (b) b.disabled = on || !!state.exporting; }); }
 K.syncProjectBtns = function () { setBusy(busy); };
