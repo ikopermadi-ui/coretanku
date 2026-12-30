@@ -1,0 +1,36 @@
+{
+  "versi": 2,
+  "judul": "Contoh teks seni",
+  "rasio": "9:16",
+  "adegan": [
+    {
+      "no": 1,
+      "jenis": "klip",
+      "kode": "K1",
+      "narasi": "Pernah nggak, kamu penasaran kenapa langit berwarna biru?",
+      "promptFlow": "Anak kecil menatap langit biru dari halaman rumah, gaya animasi 3D hangat.",
+      "durasiDetik": 8,
+      "teksSeni": [
+        { "teks": "Kenapa Langit Biru?", "gaya": "kartun", "efek": "bounce", "per": "huruf", "mulai": 0.4, "lama": 5, "posisi": "atas", "keluar": true }
+      ]
+    },
+    {
+      "no": 2,
+      "jenis": "klip",
+      "kode": "K2",
+      "narasi": "Jawabannya ada pada cahaya matahari.",
+      "teksSeni": [
+        { "teks": "CAHAYA MATAHARI", "gaya": "neon", "efek": "geser", "arah": "kanan", "per": "kata", "mulai": 0.5, "posisi": "tengah" },
+        { "teks": "rahasia di baliknya", "gaya": "stabilo", "efek": "sapu", "mulai": 2, "posisi": "bawah", "ukuran": "m" }
+      ]
+    },
+    {
+      "no": 3,
+      "narasi": "Ayo kita lihat cara kerjanya.",
+      "gambar": [ { "kode": "G1", "deskripsi": "Matahari dan prisma", "prompt": "Coretan matahari dan prisma kaca", "jenis": "coretan" } ],
+      "teksSeni": [
+        { "teks": "Ayo Lihat!", "gaya": "3d", "efek": "pop", "per": "semua", "ukuran": "xl", "posisi": "atas", "kecepatan": 1.2 }
+      ]
+    }
+  ]
+}
