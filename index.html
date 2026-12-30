@@ -5570,7 +5570,7 @@ function startBarDrag(e, bar) {
   if (!it) return;
   e.preventDefault();
   if (state.playing) K.pause();
-  if (ui.itemId !== it.id) K.selectItem(it.id);
+  if (ui.itemId !== it.id) K.selectItem(it.id); else if (it.kind === 'text') K.revealInsp();
   var mode = e.target.classList.contains('h') ? (e.target.classList.contains('l') ? 'l' : 'r') : 'move';
   var x0 = e.clientX, st0 = it.start, en0 = K.itemEnd(s, it), wasOpen = it.end == null;
   function mv(ev) {
@@ -5618,6 +5618,13 @@ var rzT = 0;
 window.addEventListener('resize', function () { clearTimeout(rzT); rzT = setTimeout(function () { if (K.selScene() && !dSceneBody.hidden) renderTimeline(); }, 150); });
 
 /* =================== pilih elemen =================== */
+/* klik teks di layar atau barnya di timeline: buka tab Properti dan gulir ke pengaturannya */
+K.revealInsp = function () {
+  if (K.showPane) K.showPane('props');
+  var narrow = window.innerWidth < 1100, sc = document.querySelector('.stage-col');
+  insp.style.scrollMarginTop = (narrow && sc ? sc.offsetHeight + 8 : 8) + 'px';
+  setTimeout(function () { try { insp.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {} }, 30);
+};
 K.selectItem = function (id) {
   ui.itemId = id;
   if (id != null && K.showDock && !$('#dockStk').hidden) { ui.stickerId = null; K.showDock('scene'); }
@@ -5625,6 +5632,8 @@ K.selectItem = function (id) {
   inner.querySelectorAll('.tl-bar').forEach(function (b) { b.classList.toggle('sel', id != null && String(id) === b.dataset.id); });
   renderInspector();
   K.render(K.getT());
+  var sel = id != null ? K.selItem() : null;
+  if (sel && sel.kind === 'text') K.revealInsp();
 };
 
 /* =================== inspector =================== */
@@ -6088,7 +6097,7 @@ cv.addEventListener('pointerdown', function (e) {
   if (ent.s.id !== ui.sceneId) { ui.sceneId = ent.s.id; ui.itemId = null; K.renderScenes(); K.renderEditor(); }
   if (!hit) { if (ui.itemId != null) K.selectItem(null); return; }
   e.preventDefault();
-  if (ui.itemId !== hit.it.id) K.selectItem(hit.it.id);
+  if (ui.itemId !== hit.it.id) K.selectItem(hit.it.id); else if (hit.it.kind === 'text') K.revealInsp();
   var it = hit.it, W = cv.width, H = cv.height;
   drag = { mode: hit.mode, it: it, p0: p, x0: it.x, y0: it.y, w0: it.w, d0: Math.max(10, Math.hypot(p.x - it.x * W, p.y - it.y * H)) };
   try { cv.setPointerCapture(e.pointerId); } catch (x) {}
@@ -6862,7 +6871,14 @@ var DEFAULT = [
   ['sombong_dosen', 'Smug Dinosaur Hat Lecturer'],
   ['sombong', 'Smug Dinosaur Hoodie Character'],
   ['ragu', 'Uncertain Dinosaur Hoodie Shrug'],
-  ['cemas', 'Worried Dinosaur Hat Tutorial Mascot']
+  ['cemas', 'Worried Dinosaur Hat Tutorial Mascot'],
+  ['like', 'Like Tombol Suka'],
+  ['jempol', 'Jempol Suka'],
+  ['subscribe', 'Subscribe Tombol Langganan'],
+  ['lonceng', 'Lonceng Notifikasi'],
+  ['like_subscribe', 'Like Subscribe Lonceng'],
+  ['klik_subscribe', 'Klik Subscribe'],
+  ['sudah_subscribe', 'Sudah Subscribe']
 ];
 var LS = 'coretan.alias', EXT = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
 function norm(s) { return String(s == null ? '' : s).replace(EXT, '').toLowerCase().replace(/[^a-z0-9]+/g, ''); }
@@ -6923,6 +6939,24 @@ K.copyText = function (t) {
    (2) berkas daftar stiker/stiker.json (opsional, isinya larik nama file), (3) daftar isi folder bila server menampilkannya. */
 var K = window.__coretan, $ = K.$, state = K.state, el = K.el;
 var DIR = 'stiker', EXT = /\.(png|jpe?g|webp|gif|svg|avif)$/i;
+/* stiker bawaan (gambar sendiri, tanpa unduhan): Like, Subscribe, Lonceng untuk YouTube. Selalu tampil di galeri, juga tanpa GitHub. */
+var BUILTIN = [{"name": "Like Tombol Suka.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"470\" height=\"190\" viewBox=\"0 0 470 190\"><rect x=\"17\" y=\"19\" width=\"430\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"10\" y=\"10\" width=\"430\" height=\"150\" rx=\"75.0\" fill=\"#ffffff\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"62.5\" y=\"25.0\" width=\"325.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><g transform=\"translate(59 45) scale(4.2)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"1.9047619047619047\" stroke-linejoin=\"round\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\"/></g><g transform=\"translate(52 36) scale(4.2)\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\" fill=\"#2f6fe4\" stroke=\"#1b2a4a\" stroke-width=\"1.9047619047619047\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g><text x=\"190\" y=\"112\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"74\" fill=\"#1b2a4a\" textLength=\"215\" lengthAdjust=\"spacingAndGlyphs\">LIKE</text></svg>"}, {"name": "Jempol Suka.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"300\" viewBox=\"0 0 300 300\"><g transform=\"translate(37 34) scale(10.2)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"0.7843137254901962\" stroke-linejoin=\"round\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\"/></g><g transform=\"translate(30 25) scale(10.2)\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\" fill=\"#2f6fe4\" stroke=\"#1b2a4a\" stroke-width=\"0.8823529411764707\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g></svg>"}, {"name": "Subscribe Tombol Langganan.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"560\" height=\"190\" viewBox=\"0 0 560 190\"><rect x=\"17\" y=\"19\" width=\"520\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"10\" y=\"10\" width=\"520\" height=\"150\" rx=\"75.0\" fill=\"#e62117\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"62.5\" y=\"25.0\" width=\"415.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><text x=\"70\" y=\"113\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"72\" fill=\"#ffffff\" textLength=\"400\" lengthAdjust=\"spacingAndGlyphs\">SUBSCRIBE</text></svg>"}, {"name": "Lonceng Notifikasi.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"300\" height=\"300\" viewBox=\"0 0 300 300\"><g transform=\"translate(35 25) scale(10.2)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"0.7843137254901962\" stroke-linejoin=\"round\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\"/></g><g transform=\"translate(28 16) scale(10.2)\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\" fill=\"#ffc933\" stroke=\"#1b2a4a\" stroke-width=\"0.7843137254901962\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g><circle cx=\"226.89999999999998\" cy=\"67.0\" r=\"33.66\" fill=\"#e62117\" stroke=\"#1b2a4a\" stroke-width=\"6\"/></svg>"}, {"name": "Like Subscribe Lonceng.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"1230\" height=\"190\" viewBox=\"0 0 1230 190\"><rect x=\"17\" y=\"19\" width=\"430\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"10\" y=\"10\" width=\"430\" height=\"150\" rx=\"75.0\" fill=\"#ffffff\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"62.5\" y=\"25.0\" width=\"325.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><g transform=\"translate(59 45) scale(4.2)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"1.9047619047619047\" stroke-linejoin=\"round\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\"/></g><g transform=\"translate(52 36) scale(4.2)\"><path d=\"M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.31l.95-4.57.03-.32c0-.41-.17-.79-.44-1.06L14.17 1 7.59 7.59C7.22 7.95 7 8.45 7 9v10c0 1.1.9 2 2 2h9c.83 0 1.54-.5 1.84-1.22l3.02-7.05c.09-.23.14-.47.14-.73v-2z\" fill=\"#2f6fe4\" stroke=\"#1b2a4a\" stroke-width=\"1.9047619047619047\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g><text x=\"190\" y=\"112\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"74\" fill=\"#1b2a4a\" textLength=\"215\" lengthAdjust=\"spacingAndGlyphs\">LIKE</text><rect x=\"497\" y=\"19\" width=\"500\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"490\" y=\"10\" width=\"500\" height=\"150\" rx=\"75.0\" fill=\"#e62117\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"542.5\" y=\"25.0\" width=\"395.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><text x=\"550\" y=\"113\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"72\" fill=\"#ffffff\" textLength=\"380\" lengthAdjust=\"spacingAndGlyphs\">SUBSCRIBE</text><g transform=\"translate(1047 31) scale(6.6)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"1.2121212121212122\" stroke-linejoin=\"round\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\"/></g><g transform=\"translate(1040 22) scale(6.6)\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\" fill=\"#ffc933\" stroke=\"#1b2a4a\" stroke-width=\"1.2121212121212122\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g><circle cx=\"1168.7\" cy=\"55.0\" r=\"21.779999999999998\" fill=\"#e62117\" stroke=\"#1b2a4a\" stroke-width=\"6\"/></svg>"}, {"name": "Klik Subscribe.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"640\" height=\"270\" viewBox=\"0 0 640 270\"><rect x=\"17\" y=\"19\" width=\"520\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"10\" y=\"10\" width=\"520\" height=\"150\" rx=\"75.0\" fill=\"#e62117\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"62.5\" y=\"25.0\" width=\"415.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><text x=\"70\" y=\"113\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"72\" fill=\"#ffffff\" textLength=\"400\" lengthAdjust=\"spacingAndGlyphs\">SUBSCRIBE</text><g transform=\"translate(470 95) scale(2.2)\"><path d=\"M0 0 L0 34 L9 26 L15 40 L22 37 L16 23 L28 23 Z\" fill=\"rgba(27,42,74,.28)\" transform=\"translate(4 5)\"/><path d=\"M0 0 L0 34 L9 26 L15 40 L22 37 L16 23 L28 23 Z\" fill=\"#fff\" stroke=\"#1b2a4a\" stroke-width=\"3.0681818181818183\" stroke-linejoin=\"round\"/></g></svg>"}, {"name": "Sudah Subscribe.svg", "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"600\" height=\"190\" viewBox=\"0 0 600 190\"><rect x=\"17\" y=\"19\" width=\"560\" height=\"150\" rx=\"75.0\" fill=\"rgba(27,42,74,.28)\"/><rect x=\"10\" y=\"10\" width=\"560\" height=\"150\" rx=\"75.0\" fill=\"#e5e7eb\" stroke=\"#1b2a4a\" stroke-width=\"8\"/><rect x=\"62.5\" y=\"25.0\" width=\"455.0\" height=\"15.0\" rx=\"7.5\" fill=\"rgba(255,255,255,.35)\"/><text x=\"80\" y=\"113\" font-family=\"'Arial Black','Segoe UI Black','Helvetica Neue',Arial,sans-serif\" font-weight=\"900\" font-size=\"66\" fill=\"#1b2a4a\" textLength=\"330\" lengthAdjust=\"spacingAndGlyphs\">SUBSCRIBED</text><g transform=\"translate(427 47) scale(3.9)\" fill=\"rgba(27,42,74,.28)\" stroke=\"rgba(27,42,74,.28)\" stroke-width=\"2.0512820512820515\" stroke-linejoin=\"round\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\"/></g><g transform=\"translate(420 38) scale(3.9)\"><path d=\"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z\" fill=\"#ffc933\" stroke=\"#1b2a4a\" stroke-width=\"2.0512820512820515\" stroke-linejoin=\"round\" paint-order=\"stroke\"/></g></svg>"}];
+BUILTIN.forEach(function (b) { b.url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(b.svg); b.builtin = true; });
+function all() { var seen = {}; list.forEach(function (f) { seen[f.name.toLowerCase()] = 1; }); return BUILTIN.filter(function (b) { return !seen[b.name.toLowerCase()]; }).concat(list); }
+/* isi gambar stiker sebagai Blob; stiker bawaan diubah ke PNG supaya aman di proyek dan ekspor */
+K.galBlob = function (f) {
+  if (!f.builtin) return fetch(f.local || f.url, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); });
+  return new Promise(function (res, rej) {
+    var im = new Image();
+    im.onload = function () {
+      var c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * 2); c.height = Math.round(im.naturalHeight * 2);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      c.toBlob(function (b) { b ? res(b) : rej(new Error('png')); }, 'image/png');
+    };
+    im.onerror = function () { rej(new Error('svg')); };
+    im.src = f.url;
+  });
+};
 var strip = $('#galStrip'), info = $('#galInfo'), q = $('#galQ');
 var list = [], loaded = false, loading = false, localOf = {};
 
@@ -6982,12 +7016,9 @@ function nice(n) { return n.replace(EXT, '').replace(/[_-]+/g, ' '); }
 function render() {
   strip.textContent = '';
   var term = (q.value || '').trim().toLowerCase();
-  var shown = list.filter(function (f) { return !term || nice(f.name).toLowerCase().indexOf(term) >= 0 || (K.aliasOf && K.aliasOf(f.name).indexOf(term) >= 0); });
-  if (!loaded) {
-    info.textContent = 'Belum ada galeri. Taruh gambar stiker di folder "' + DIR + '" di GitHub (satu folder dengan index.html), lalu tekan ↻.';
-    return;
-  }
-  info.textContent = term ? shown.length + ' dari ' + list.length + ' stiker. Klik untuk memakai di adegan terpilih.' : list.length + ' stiker. Klik untuk memakai di adegan terpilih.';
+  var A = all(), shown = A.filter(function (f) { return !term || nice(f.name).toLowerCase().indexOf(term) >= 0 || (K.aliasOf && K.aliasOf(f.name).indexOf(term) >= 0); });
+  if (!loaded) info.textContent = 'Galeri GitHub belum termuat (hanya jalan di GitHub Pages; tekan ↻ untuk mencoba lagi). Stiker bawaan tetap bisa dipakai. Klik untuk memakai di adegan terpilih.';
+  else info.textContent = term ? shown.length + ' dari ' + A.length + ' stiker. Klik untuk memakai di adegan terpilih.' : A.length + ' stiker. Klik untuk memakai di adegan terpilih.';
   shown.forEach(function (f) {
     var w = el('div', 'gal-wrap'); w.setAttribute('role', 'listitem');
     var b = el('button', 'gal-it'); b.type = 'button'; b.title = f.name;
@@ -7013,7 +7044,7 @@ function use(f, btn) {
   var s = K.selScene();
   if (!s) { K.setMsg('Pilih adegan atau klip di daftar kiri dulu, supaya stiker tampil di bagian itu.'); return; }
   btn.classList.add('busy');
-  fetch(f.local || f.url, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (blob) {
+  K.galBlob(f).then(function (blob) {
     return K.newImageItem(URL.createObjectURL(blob), f.name, 'sticker');
   }).then(function (it) {
     if (!it) throw new Error('gambar');
@@ -7033,13 +7064,13 @@ K.renderScenes = function () { var r = rs0.apply(this, arguments); sync(); if (!
 q.addEventListener('input', render);
 $('#galReload').addEventListener('click', function () { load(); });
 K.loadGallery = load;
-K.galList = function () { return list; };
+K.galList = function () { return all(); };
 K.galRender = render;
 /* daftar galeri siap dipakai (memuat dulu bila perlu; menunggu paling lama ±8 detik) */
 K.galReady = function () {
   if (!loaded && !loading) load();
   return new Promise(function (res) {
-    var n = 0; (function w() { if (!loading || n++ > 80) res(list); else setTimeout(w, 100); })();
+    var n = 0; (function w() { if (!loading || n++ > 80) res(all()); else setTimeout(w, 100); })();
   });
 };
 $('#galAlias').addEventListener('click', function () {
@@ -7060,8 +7091,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v36', date: '30 Des 2026',
+  v: 'v37', date: '30 Des 2026',
   notes: [
+    ['v37', 'Klik teks (atau bar teks di timeline) langsung membuka tab Properti dan menggulir ke pengaturannya. Stiker bawaan YouTube di galeri stiker: Like, Jempol, Subscribe, Lonceng, Like Subscribe Lonceng, Klik Subscribe, dan Sudah Subscribe, tanpa perlu GitHub. Di brief JSON pakai alias like, jempol, subscribe, lonceng, like_subscribe, klik_subscribe, sudah_subscribe.'],
     ['v36', 'Tombol kembar dirapikan: tombol Adegan setelah ini dihapus (pakai Adegan baru di panel kiri). Di layar laptop, tombol Tambah gambar, Buat gambar dengan AI, Teks, dan Teks seni di bawah, serta Klip video setelah ini, disembunyikan karena sudah ada di bilah atas. Di HP semuanya tetap tampil.'],
     ['v35', 'Bawaan baru: gambar muncul dengan Zoom pelan dan antar adegan Tanpa transisi (proyek lama tidak berubah, bisa diganti di Pengaturan). Panel Adegan di kiri disederhanakan: hanya Adegan baru dan Impor brief; Klip video, Gambar AI, dan gambar banyak tetap bisa dari bilah atas dan panel adegan.'],
     ['v34', 'Teks seni: tombol Teks seni (✨) membuat judul atau kata penting dengan 9 gaya huruf (Polos, Kartun, Neon, Gradien, 3D, Stiker, Retro, Kapur, Stabilo) dan 12 efek muncul (Bounce, Pop, Geser, Zoom, Putar, Balik, Gelombang, Mesin ketik, Blur, Glitch, Sebar, Sapu), muncul per huruf, kata, atau sekaligus, dengan kecepatan, warna, dan efek keluar. Bisa dipasang di adegan gambar maupun di atas klip video. Brief JSON boleh memuat teksSeni per adegan (teks, gaya, efek, arah, per, mulai, lama, posisi, ukuran, warna, kecepatan, huruf, keluar). Tulisan tangan yang lama tetap ada dan bisa diganti jenisnya di panel Teks. Ikut rasio 16:9, 9:16, dan 1:1.'],
@@ -7879,7 +7911,7 @@ function placeSticker(s) {
     if (!list || !list.length) return L + ': stiker "' + alias + '" belum bisa dipasang karena galeri stiker belum termuat (galeri hanya jalan di GitHub Pages). Buka versi GitHub Pages, lalu tekan Coba pasang di adegan ini.';
     var f = K.findByAlias(alias, list);
     if (!f) return L + ': alias stiker "' + alias + '" tidak ditemukan di galeri. Stiker dibiarkan kosong; cek daftar alias lewat tombol Salin alias.';
-    return fetch(f.local || f.url, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+    return K.galBlob(f)
       .then(function (blob) { return K.newImageItem(URL.createObjectURL(blob), f.name, 'sticker'); })
       .then(function (it) {
         if (!it) throw new Error('gambar');
@@ -7907,7 +7939,7 @@ function placeSlotStickers(s, g, it) {
     names.forEach(function (al) { var f = K.findByAlias(al, list); if (f) found.push(f); else miss.push(al); });
     if (!found.length) return L + ': alias ' + miss.join(', ') + ' tidak ditemukan di galeri. Cek daftar alias lewat tombol Salin alias.';
     return Promise.all(found.map(function (f) {
-      return fetch(f.local || f.url, { cache: 'force-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); })
+      return K.galBlob(f)
         .then(function (blob) { return K.newImageItem(URL.createObjectURL(blob), f.name, 'sticker'); });
     })).then(function (items) {
       var n = items.length, i, o = n > 1 ? Math.min(0.4, (b - a) / (n * 3)) : 0, share = ((b - a) + (n - 1) * o) / n, tag = slotTag(s, g);
