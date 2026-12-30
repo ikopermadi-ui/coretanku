@@ -5632,6 +5632,7 @@ K.selectItem = function (id) {
   inner.querySelectorAll('.tl-bar').forEach(function (b) { b.classList.toggle('sel', id != null && String(id) === b.dataset.id); });
   renderInspector();
   K.render(K.getT());
+  if (K.syncProps) K.syncProps();
   var sel = id != null ? K.selItem() : null;
   if (sel && sel.kind === 'text') K.revealInsp();
 };
@@ -6051,7 +6052,8 @@ $('#addArt').addEventListener('click', function () {
   var it = K.newArtItem('Judul Seru'); it.start = headStart(s);
   s.items.push(it); ui.itemId = it.id;
   K.ensureFonts().then(function () { showArt(it, s); K.render(K.getT()); });
-  renderTimeline(); renderInspector(); K.renderScenes(); showArt(it, s); K.render(K.getT());
+  renderTimeline(); renderInspector(); K.renderScenes(); if (K.syncProps) K.syncProps(); showArt(it, s); K.render(K.getT());
+  if (s.video) K.revealInsp();
   var ta = insp.querySelector('textarea'); if (ta) { ta.focus(); ta.select(); }
 });
 
@@ -7091,8 +7093,9 @@ load();
 var K = window.__coretan, $ = K.$, state = K.state, ui = K.ui, cx = K.cx, clamp = K.clamp, SET = state.set;
 
 K.VERSION = {
-  v: 'v37', date: '30 Des 2026',
+  v: 'v38', date: '30 Des 2026',
   notes: [
+    ['v38', 'Perbaikan: di adegan klip video, pengaturan teks seni kini muncul di panel Properti saat teksnya dipilih (sebelumnya kartu pengaturan tersembunyi, hanya properti video yang tampak).'],
     ['v37', 'Klik teks (atau bar teks di timeline) langsung membuka tab Properti dan menggulir ke pengaturannya. Stiker bawaan YouTube di galeri stiker: Like, Jempol, Subscribe, Lonceng, Like Subscribe Lonceng, Klik Subscribe, dan Sudah Subscribe, tanpa perlu GitHub. Di brief JSON pakai alias like, jempol, subscribe, lonceng, like_subscribe, klik_subscribe, sudah_subscribe.'],
     ['v36', 'Tombol kembar dirapikan: tombol Adegan setelah ini dihapus (pakai Adegan baru di panel kiri). Di layar laptop, tombol Tambah gambar, Buat gambar dengan AI, Teks, dan Teks seni di bawah, serta Klip video setelah ini, disembunyikan karena sudah ada di bilah atas. Di HP semuanya tetap tampil.'],
     ['v35', 'Bawaan baru: gambar muncul dengan Zoom pelan dan antar adegan Tanpa transisi (proyek lama tidak berubah, bisa diganti di Pengaturan). Panel Adegan di kiri disederhanakan: hanya Adegan baru dan Impor brief; Klip video, Gambar AI, dan gambar banyak tetap bisa dari bilah atas dan panel adegan.'],
@@ -9115,7 +9118,7 @@ K.syncProps = function () {
   var s = K.selScene();
   $('#insp').hidden = stkMode;
   $('#stkInsp').hidden = !stkMode;
-  $('#itemCard').hidden = !stkMode && !!(s && s.video);
+  $('#itemCard').hidden = !stkMode && !!(s && s.video && !K.selItem());   /* adegan klip: kartu pengaturan hanya tampil saat sebuah teks dipilih */
   $('#editor').hidden = stkMode && K.isDesk();
 };
 
